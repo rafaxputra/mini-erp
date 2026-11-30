@@ -1,6 +1,12 @@
 <?= $this->extend('layout/main') ?>
 <?= $this->section('content') ?>
-<?php $canManage = in_array(session()->get('user_role'), ['admin'], true); ?>
+<?php
+  $userRole = (string) session()->get('user_role');
+  $canManage = in_array($userRole, ['admin'], true);
+  $canSeeBuyPrice = in_array($userRole, ['admin', 'manajemen', 'purchasing'], true);
+  $canSeeSellPrice = in_array($userRole, ['admin', 'manajemen', 'sales'], true);
+  $canSeeMargin = ($userRole === 'manajemen');
+?>
 
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -40,10 +46,15 @@
             <th>Nama Produk</th>
             <th>Kategori</th>
             <th style="width: 80px;">Satuan</th>
-            <th class="text-end" style="width: 130px;">Harga Beli</th>
-            <th class="text-end" style="width: 130px;">Harga Jual</th>
+            <?php if ($canSeeBuyPrice): ?>
+              <th class="text-end" style="width: 130px;">Harga Beli</th>
+            <?php endif; ?>
+            <?php if ($canSeeSellPrice): ?>
+              <th class="text-end" style="width: 130px;">Harga Jual</th>
+            <?php endif; ?>
             <th class="text-center" style="width: 90px;">Stok</th>
-            <th class="text-center" style="width: 110px;">Min / Max</th>
+            <th class="text-center" style="width: 85px;">Stok Min</th>
+            <th class="text-center" style="width: 85px;">Stok Maks</th>
             <?php if ($canManage): ?>
               <th class="text-end" style="width: 150px;">Aksi</th>
             <?php endif; ?>
@@ -56,13 +67,19 @@
           <td class="fw-semibold text-dark"><?= esc($it['name']) ?></td>
           <td><span class="badge bg-secondary-lt"><?= esc($it['category_name']) ?></span></td>
           <td class="text-muted small"><?= esc($it['unit']) ?></td>
-          <td class="text-end text-muted tabular-nums">Rp <?= number_format((float) $it['purchase_price'], 0, ',', '.') ?></td>
-          <td class="text-end tabular-nums">
-            <div class="fw-semibold text-dark">Rp <?= number_format((float) $it['selling_price'], 0, ',', '.') ?></div>
-            <?php $buyP = (float) $it['purchase_price']; $sellP = (float) $it['selling_price']; if ($buyP > 0 && $sellP > 0): $marginPct = round((($sellP - $buyP) / $buyP) * 100, 1); ?>
-              <span class="badge <?= $marginPct >= 15 ? 'bg-success-lt' : 'bg-warning-lt' ?> mt-1" style="font-size:0.68rem;">Margin <?= number_format($marginPct, 1, ',', '.') ?>%</span>
-            <?php endif; ?>
-          </td>
+          <?php if ($canSeeBuyPrice): ?>
+            <td class="text-end text-muted tabular-nums">Rp <?= number_format((float) $it['purchase_price'], 0, ',', '.') ?></td>
+          <?php endif; ?>
+          <?php if ($canSeeSellPrice): ?>
+            <td class="text-end tabular-nums">
+              <div class="fw-semibold text-dark">Rp <?= number_format((float) $it['selling_price'], 0, ',', '.') ?></div>
+              <?php if ($canSeeMargin): ?>
+                <?php $buyP = (float) $it['purchase_price']; $sellP = (float) $it['selling_price']; if ($buyP > 0 && $sellP > 0): $marginPct = round((($sellP - $buyP) / $buyP) * 100, 1); ?>
+                  <span class="badge <?= $marginPct >= 15 ? 'bg-success-lt' : 'bg-warning-lt' ?> mt-1" style="font-size:0.68rem;">Margin <?= number_format($marginPct, 1, ',', '.') ?>%</span>
+                <?php endif; ?>
+              <?php endif; ?>
+            </td>
+          <?php endif; ?>
           <td class="text-center">
             <?php if ((int) $it['stock_qty'] <= (int) $it['min_stock']): ?>
               <span class="badge bg-danger-lt fw-bold" title="Stok menipis atau di bawah batas minimum!"><?= esc($it['stock_qty']) ?></span>
@@ -70,8 +87,10 @@
               <span class="badge bg-success-lt fw-bold"><?= esc($it['stock_qty']) ?></span>
             <?php endif; ?>
           </td>
-          <td class="text-center text-muted font-monospace small">
-            <span class="text-danger fw-semibold" title="Batas Stok Minimum"><?= esc($it['min_stock']) ?></span> / 
+          <td class="text-center font-monospace small">
+            <span class="text-danger fw-semibold" title="Batas Stok Minimum"><?= esc($it['min_stock']) ?></span>
+          </td>
+          <td class="text-center font-monospace small">
             <span class="text-primary fw-semibold" title="Batas Stok Maksimum"><?= (int) ($it['max_stock'] ?? 0) > 0 ? esc($it['max_stock']) : '&infin;' ?></span>
           </td>
           <?php if ($canManage): ?>

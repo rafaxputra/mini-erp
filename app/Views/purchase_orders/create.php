@@ -161,6 +161,18 @@
     </div>
   </div>
 
+  <div id="priceOverrideAuthBox" class="alert alert-warning border-warning mb-3" style="display:none;">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div>
+        <div class="fw-bold">Otorisasi Manajer Diperlukan</div>
+        <div class="small">Anda mengubah harga satuan beli dari harga master produk. Minta dan masukkan kode otorisasi dari Manajer untuk menyimpan PO ini.</div>
+      </div>
+      <div style="min-width: 240px;">
+        <input type="password" name="manager_auth_code" id="managerAuthCodeInput" class="form-control font-monospace text-center" placeholder="Masukkan kode dari Manajer" autocomplete="off">
+      </div>
+    </div>
+  </div>
+
   <div class="d-flex align-items-center gap-2">
     <button type="submit" class="btn btn-primary px-4">
       <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 4h8l4 4v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg>
@@ -174,7 +186,19 @@
 
 <?= $this->section('scripts') ?>
 <script>
-const products = <?= json_encode(array_map(function ($p) { return ['id' => $p['id'], 'code' => $p['code'], 'name' => $p['name'], 'price' => (int) $p['purchase_price']]; }, $products)) ?>;
+const products = <?= json_encode(array_map(function ($p) {
+  return [
+    'id' => (int) $p['id'],
+    'code' => $p['code'],
+    'name' => $p['name'],
+    'price' => (int) $p['purchase_price'],
+    'unit' => $p['unit'] ?? 'unit',
+    'stock' => (int) ($p['stock_qty'] ?? 0),
+    'min_stock' => (int) ($p['min_stock'] ?? 0),
+    'max_stock' => (int) ($p['max_stock'] ?? 0),
+    'on_order' => (int) ($p['on_order_qty'] ?? 0),
+  ];
+}, $products)) ?>;
 
 function formatRupiahInput(el) {
   let val = (el.value || '').toString().trim();
@@ -202,6 +226,36 @@ function recalc() {
     total += sub;
   });
   document.getElementById('totalAmount').textContent = 'Rp ' + total.toLocaleString('id-ID');
+  checkPriceOverrides();
+}
+
+function checkPriceOverrides() {
+  let changed = false;
+  document.querySelectorAll('#detailRows tr').forEach(function (row) {
+    const sel = row.querySelector('.product-select');
+    const priceInput = row.querySelector('.price');
+    const opt = sel ? Array.from(sel.options).find(o => o.value === sel.value) : null;
+    if (!opt || !opt.value) {
+      priceInput?.classList.remove('border-warning');
+      return;
+    }
+    const masterPrice = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+    const currentPrice = Math.round(priceValue(priceInput));
+    if (currentPrice !== masterPrice) {
+      changed = true;
+      priceInput.classList.add('border-warning');
+    } else {
+      priceInput.classList.remove('border-warning');
+    }
+  });
+  const box = document.getElementById('priceOverrideAuthBox');
+  const inp = document.getElementById('managerAuthCodeInput');
+  if (box && inp) {
+    box.style.display = changed ? '' : 'none';
+    inp.required = changed;
+    if (!changed) inp.value = '';
+  }
+  return changed;
 }
 
 function updateProductDropdowns() {
@@ -362,67 +416,77 @@ function removeRow(btn) {
   }
 }
 
-document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('#detailRows tr').forEach(bindRowEvents);
+function addRow() {
+  const tbody = document.getElementById('detailRows');
+  const totalCatalogProducts = products.length;
+  if (tbody.querySelectorAll('tr').length >= totalCatalogProducts) {
+    alert('Semua produk dalam katalog sudah dimasukkan ke dalam pesanan.');
+    return;
+  }
+
+  let opts = '<option value="">-- Ketik / Pilih Produk --</option>';
+  products.forEach(function (p) {
+    opts += `<option value="${p.id}" data-price="${p.price}" data-unit="${p.unit}" data-stock="${p.stock}" data-min-stock="${p.min_stock}" data-max-stock="${p.max_stock}" data-on-order="${p.on_order}">${p.code} - ${p.name}</option>`;
+  });
+
+  const newRow = document.createElement('tr');
+  newRow.innerHTML = '<td><select name="product_id[]" class="form-select product-select js-searchable" required>' + opts + '</select></td>'
+    + '<td style="vertical-align: top;"><input type="text" class="form-control text-center readonly-stat-box po-stock-box" value="-" readonly tabindex="-1" title="Total stok fisik di semua gudang"></td>'
+    + '<td style="vertical-align: top;"><input type="text" class="form-control text-center readonly-stat-box po-max-box" value="-" readonly tabindex="-1" title="Kapasitas maksimum penyimpanan produk"><div class="po-on-order-note small text-center mt-1"></div></td>'
+    + '<td style="vertical-align: top;"><div class="input-group" style="min-width: 165px;"><input type="number" name="qty[]" class="form-control qty text-center px-2" min="1" value="1" style="min-width: 80px; font-weight: 600; font-size: 0.95rem;" required><span class="input-group-text unit-label text-muted small px-2">unit</span></div><div class="qty-warning small text-danger mt-1 fw-semibold" style="display:none;"></div></td>'
+    + '<td style="vertical-align: top;"><div class="input-group"><span class="input-group-text">Rp</span><input type="text" inputmode="numeric" name="unit_price[]" class="form-control price js-rupiah" placeholder="0" required></div></td>'
+    + '<td class="text-end fw-bold subtotal text-dark" style="vertical-align: top; padding-top: 12px;">Rp 0</td>'
+    + '<td class="text-center" style="vertical-align: top;"><button type="button" class="btn btn-sm btn-outline-danger btn-icon" onclick="removeRow(this);" title="Hapus baris"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></button></td>';
+
+  tbody.appendChild(newRow);
+  const newSelect = newRow.querySelector('.product-select');
+  if (typeof window.initSearchableSelect === 'function') {
+    window.initSearchableSelect(newSelect);
+  }
+  bindRowEvents(newRow);
   updateProductDropdowns();
   recalc();
+  if (newSelect && newSelect.tomselect) {
+    newSelect.tomselect.focus();
+  }
+}
 
-  document.getElementById('addRowBtn').addEventListener('click', function () {
-    const tbody = document.getElementById('detailRows');
-    const totalCatalogProducts = products.length;
-    if (tbody.querySelectorAll('tr').length >= totalCatalogProducts) {
-      alert('Semua produk dalam katalog sudah dimasukkan ke dalam pesanan.');
-      return;
-    }
+document.getElementById('addRowBtn').addEventListener('click', addRow);
+document.querySelectorAll('#detailRows tr').forEach(bindRowEvents);
+updateProductDropdowns();
+recalc();
 
-    let opts = '<option value="">-- Ketik / Pilih Produk --</option>';
-    products.forEach(function (p) {
-      opts += `<option value="${p.id}" data-price="${p.price}" data-unit="${p.unit}" data-stock="${p.stock}" data-min-stock="${p.min_stock}" data-max-stock="${p.max_stock}" data-on-order="${p.on_order}">${p.code} - ${p.name}</option>`;
-    });
+document.addEventListener('keydown', function (e) {
+  if (e.altKey && (e.key === 't' || e.key === 'T')) {
+    e.preventDefault();
+    const btn = document.getElementById('addRowBtn');
+    if (btn && !btn.disabled) btn.click();
+  } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+    e.preventDefault();
+    document.getElementById('poForm').requestSubmit();
+  }
+});
 
-    const newRow = document.createElement('tr');
-    newRow.innerHTML = '<td><select name="product_id[]" class="form-select product-select js-searchable" required>' + opts + '</select></td>'
-      + '<td style="vertical-align: top;"><input type="text" class="form-control text-center readonly-stat-box po-stock-box" value="-" readonly tabindex="-1" title="Total stok fisik di semua gudang"></td>'
-      + '<td style="vertical-align: top;"><input type="text" class="form-control text-center readonly-stat-box po-max-box" value="-" readonly tabindex="-1" title="Kapasitas maksimum penyimpanan produk"><div class="po-on-order-note small text-center mt-1"></div></td>'
-      + '<td style="vertical-align: top;"><div class="input-group" style="min-width: 165px;"><input type="number" name="qty[]" class="form-control qty text-center px-2" min="1" value="1" style="min-width: 80px; font-weight: 600; font-size: 0.95rem;" required><span class="input-group-text unit-label text-muted small px-2">unit</span></div><div class="qty-warning small text-danger mt-1 fw-semibold" style="display:none;"></div></td>'
-      + '<td style="vertical-align: top;"><div class="input-group"><span class="input-group-text">Rp</span><input type="text" inputmode="numeric" name="unit_price[]" class="form-control price js-rupiah" placeholder="0" required></div></td>'
-      + '<td class="subtotal text-end font-monospace">Rp 0</td>'
-      + '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this);" title="Hapus baris"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></button></td>';
+document.getElementById('poForm').addEventListener('submit', function (e) {
+  const hasInvalid = document.querySelector('#detailRows .is-invalid');
+  if (hasInvalid) {
+    e.preventDefault();
+    alert('Terdapat jumlah pemesanan yang melebihi batas stok maksimum produk. Silakan sesuaikan jumlah pesanan terlebih dahulu.');
+    return false;
+  }
 
-    tbody.appendChild(newRow);
-    const newSelect = newRow.querySelector('.product-select');
-    if (typeof window.initSearchableSelect === 'function') {
-      window.initSearchableSelect(newSelect);
-    }
-    bindRowEvents(newRow);
-    updateProductDropdowns();
-    if (newSelect && newSelect.tomselect) {
-      newSelect.tomselect.focus();
-    }
-  });
-
-  document.addEventListener('keydown', function (e) {
-    if (e.altKey && (e.key === 't' || e.key === 'T')) {
+  if (checkPriceOverrides()) {
+    const authInp = document.getElementById('managerAuthCodeInput');
+    if (!authInp || !authInp.value.trim()) {
       e.preventDefault();
-      const btn = document.getElementById('addRowBtn');
-      if (btn && !btn.disabled) btn.click();
-    } else if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-      e.preventDefault();
-      document.getElementById('poForm').requestSubmit();
-    }
-  });
-
-  document.getElementById('poForm').addEventListener('submit', function (e) {
-    const hasInvalid = document.querySelector('#detailRows .is-invalid');
-    if (hasInvalid) {
-      e.preventDefault();
-      alert('Terdapat jumlah pemesanan yang melebihi batas stok maksimum produk. Silakan sesuaikan jumlah pesanan terlebih dahulu.');
+      alert('Harga produk diubah dari harga master. Masukkan kode otorisasi dari Manajer terlebih dahulu.');
+      authInp?.focus();
       return false;
     }
+  }
 
-    document.querySelectorAll('.js-rupiah').forEach(function (inp) {
-      inp.value = inp.value.replace(/\./g, '');
-    });
+  document.querySelectorAll('.js-rupiah').forEach(function (inp) {
+    inp.value = inp.value.replace(/\./g, '');
   });
 });
 </script>

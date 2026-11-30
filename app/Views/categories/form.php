@@ -11,12 +11,12 @@
         <form action="<?= $item ? '/categories/update/' . esc($item['id']) : '/categories/store' ?>" method="post">
           <div class="mb-3">
             <label class="form-label required">Nama Kategori</label>
-            <input type="text" name="name" class="form-control" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Alat Tulis Kantor" required autofocus>
+            <input type="text" name="name" class="form-control" minlength="2" maxlength="100" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Alat Tulis Kantor" required autofocus>
             <div class="form-text">Nama kelompok barang atau produk.</div>
           </div>
           <div class="mb-3">
             <label class="form-label">Deskripsi</label>
-            <textarea name="description" class="form-control" rows="3" placeholder="Keterangan singkat kategori ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
+            <textarea name="description" class="form-control" rows="3" maxlength="500" placeholder="Keterangan singkat kategori ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
           </div>
           <div class="d-flex align-items-center gap-2 pt-2 border-top">
             <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1">

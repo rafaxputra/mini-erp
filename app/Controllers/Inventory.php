@@ -7,6 +7,7 @@ class Inventory extends BaseController
 {
     public function index()
     {
+        if ($r = $this->requireRole(['gudang', 'purchasing', 'sales', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Stok Produk.')) return $r;
         $db = \Config\Database::connect();
         $q = trim((string) ($this->request->getGet('q') ?? ''));
         $warehouseId = (int) ($this->request->getGet('warehouse_id') ?? 0);
@@ -75,7 +76,7 @@ class Inventory extends BaseController
     }
     public function movements()
     {
-        if ($r = $this->requireRole(['admin', 'gudang', 'purchasing', 'manajemen'], '/inventory', 'Peran Anda tidak diizinkan melihat Riwayat/Mutasi Stok.')) return $r;
+        if ($r = $this->requireRole(['gudang', 'purchasing', 'manajemen'], '/inventory', 'Peran Anda tidak diizinkan melihat Riwayat/Mutasi Stok.')) return $r;
         $db = \Config\Database::connect();
         $q = trim((string) ($this->request->getGet('q') ?? ''));
         $productId = (int) ($this->request->getGet('product_id') ?? 0);

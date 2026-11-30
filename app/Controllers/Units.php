@@ -7,7 +7,7 @@ class Units extends BaseController
 {
     public function index()
     {
-        if ($r = $this->requireRole(['admin', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan mengelola satuan.')) return $r;
+        if ($r = $this->requireRole(['admin'], '/dashboard', 'Hanya Admin yang dapat mengakses Master Data Satuan.')) return $r;
         return view('units/index', [
             'title' => 'Satuan Produk',
             'items' => (new UnitModel())->orderBy('id', 'ASC')->findAll(),
@@ -55,11 +55,18 @@ class Units extends BaseController
             return redirect()->back()->withInput()->with('errors', ['code' => 'Kode satuan ' . $code . ' sudah digunakan.']);
         }
 
+        $unitCode = strtolower(trim((string) $this->request->getPost('code')));
+        $unitName = trim((string) $this->request->getPost('name'));
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('units', $desc)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi satuan ini sudah digunakan.']);
+        }
         (new UnitModel())->insert([
-            'code' => strtolower(trim((string) $this->request->getPost('code'))),
-            'name' => trim((string) $this->request->getPost('name')),
-            'description' => trim((string) $this->request->getPost('description')),
+            'code' => $unitCode,
+            'name' => $unitName,
+            'description' => $desc,
         ]);
+        $this->logActivity('Satuan', 'Tambah', $unitCode, 'Menambah satuan ' . $unitName);
 
         return redirect()->to('/units')->with('success', 'Satuan baru berhasil ditambahkan.');
     }
@@ -106,15 +113,25 @@ class Units extends BaseController
             return redirect()->back()->withInput()->with('errors', ['code' => 'Kode satuan ' . $code . ' sudah digunakan.']);
         }
 
+        $oldUnit = (new UnitModel())->find($id);
         $code = strtolower(trim((string) $this->request->getPost('code')));
-        (new UnitModel())->update($id, [
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('units', $desc, (int) $id)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi satuan ini sudah digunakan.']);
+        }
+        $updateData = [
             'code' => $code,
             'name' => trim((string) $this->request->getPost('name')),
-            'description' => trim((string) $this->request->getPost('description')),
-        ]);
+            'description' => $desc,
+        ];
+        (new UnitModel())->update($id, $updateData);
 
         // Sinkronisasi teks unit di tabel products yang terhubung
         \Config\Database::connect()->table('products')->where('unit_id', $id)->update(['unit' => $code]);
+        if ($oldUnit) {
+            $diff = $this->buildDiffSummary($oldUnit, $updateData, ['code' => 'Kode', 'name' => 'Nama', 'description' => 'Deskripsi']);
+            $this->logActivity('Satuan', 'Ubah', $code, $diff);
+        }
 
         return redirect()->to('/units')->with('success', 'Satuan berhasil diperbarui.');
     }
@@ -128,8 +145,12 @@ class Units extends BaseController
             return redirect()->to('/units')->with('error', 'Satuan tidak bisa dihapus karena masih digunakan oleh produk di katalog.');
         }
 
+        $unit = (new UnitModel())->find($id);
         try {
             (new UnitModel())->delete($id);
+            if ($unit) {
+                $this->logActivity('Satuan', 'Hapus', $unit['code'], 'Menghapus satuan ' . $unit['name']);
+            }
             return redirect()->to('/units')->with('success', 'Satuan berhasil dihapus.');
         } catch (\Throwable $e) {
             return redirect()->to('/units')->with('error', 'Satuan tidak bisa dihapus karena masih terikat data lain.');

@@ -10,25 +10,16 @@
       <div class="card-body">
         <form action="<?= $item ? '/warehouses/update/' . esc($item['id']) : '/warehouses/store' ?>" method="post">
           <div class="mb-3">
-            <label class="form-label required">Kode Gudang</label>
-            <?php if (!empty($hasTransactions)): ?>
-              <input type="text" name="code" class="form-control font-monospace bg-light fw-bold" value="<?= esc(old('code', $item['code'] ?? '')) ?>" readonly>
-              <div class="form-text text-muted">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
-                Kode gudang tidak dapat diubah karena telah memiliki riwayat mutasi stok fisik atau transaksi.
-              </div>
-            <?php else: ?>
-              <input type="text" name="code" class="form-control font-monospace" value="<?= esc(old('code', $item['code'] ?? '')) ?>" placeholder="Contoh: GUD-02" required autofocus>
-              <div class="form-text">Kode unik identifikasi gudang.</div>
-            <?php endif; ?>
+            <label class="form-label">Kode Gudang</label>
+            <input type="text" class="form-control font-monospace bg-light fw-bold" value="<?= esc($item['code'] ?? ($nextCode ?? '')) ?>" readonly tabindex="-1">
           </div>
           <div class="mb-3">
             <label class="form-label required">Nama Gudang</label>
-            <input type="text" name="name" class="form-control" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Gudang Transit Barat" required>
+            <input type="text" name="name" class="form-control" minlength="2" maxlength="100" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Gudang Transit Barat" required autofocus>
           </div>
           <div class="mb-3">
             <label class="form-label">Lokasi / Alamat</label>
-            <input type="text" name="location" class="form-control" value="<?= esc(old('location', $item['location'] ?? '')) ?>" placeholder="Contoh: Sidoarjo, Jawa Timur">
+            <input type="text" name="location" class="form-control" maxlength="150" value="<?= esc(old('location', $item['location'] ?? '')) ?>" placeholder="Contoh: Sidoarjo, Jawa Timur">
           </div>
           <div class="mb-3">
             <label class="form-check">

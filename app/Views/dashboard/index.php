@@ -122,6 +122,7 @@ $roleMeta = match ($userRole) {
         <a href="/users/create" class="btn btn-primary btn-sm px-3">+ Pengguna</a>
       <?php endif; ?>
 
+      <?php if ($userRole !== 'admin'): ?>
       <div class="dropdown">
         <button class="btn btn-outline-secondary btn-sm dropdown-toggle d-inline-flex align-items-center gap-1 px-3" type="button" data-bs-toggle="dropdown">
           <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -136,8 +137,6 @@ $roleMeta = match ($userRole) {
             <a class="dropdown-item" href="/dashboard/export?type=sales&amp;<?= $exportQueryBase ?>">Excel Penjualan (.xlsx)</a>
             <a class="dropdown-item" href="/dashboard/export?type=purchase&amp;<?= $exportQueryBase ?>">Excel Pembelian (.xlsx)</a>
             <a class="dropdown-item" href="/dashboard/export?type=stock&amp;<?= $exportQueryBase ?>">Excel Stok Produk (.xlsx)</a>
-          <?php elseif ($userRole === 'admin'): ?>
-            <a class="dropdown-item" href="/dashboard/export?type=stock&amp;<?= $exportQueryBase ?>">Excel Stok Produk (.xlsx)</a>
           <?php elseif ($userRole === 'sales'): ?>
             <a class="dropdown-item" href="/dashboard/export?type=sales&amp;<?= $exportQueryBase ?>">Excel Penjualan (.xlsx)</a>
           <?php elseif ($userRole === 'purchasing'): ?>
@@ -147,6 +146,7 @@ $roleMeta = match ($userRole) {
           <?php endif; ?>
         </div>
       </div>
+      <?php endif; ?>
     </div>
   </div>
 

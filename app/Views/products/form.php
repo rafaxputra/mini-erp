@@ -11,21 +11,12 @@
         <form action="<?= $item ? '/products/update/' . esc($item['id']) : '/products/store' ?>" method="post">
           <div class="row g-3 mb-3">
             <div class="col-md-5">
-              <label class="form-label required">Kode Produk (SKU)</label>
-              <?php if (!empty($hasTransactions)): ?>
-                <input type="text" name="code" class="form-control font-monospace bg-light fw-bold" value="<?= esc(old('code', $item['code'] ?? '')) ?>" readonly>
-                <div class="form-text text-muted">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6z"/><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/></svg>
-                  Kode produk tidak dapat diubah karena telah memiliki riwayat transaksi/mutasi gudang.
-                </div>
-              <?php else: ?>
-                <input type="text" name="code" class="form-control font-monospace" placeholder="Contoh: PRD-001" value="<?= esc(old('code', $item['code'] ?? '')) ?>" required autofocus>
-                <div class="form-text">Kode unik internal produk.</div>
-              <?php endif; ?>
+              <label class="form-label">Kode Produk (SKU)</label>
+              <input type="text" class="form-control font-monospace bg-light fw-bold" value="<?= esc($item['code'] ?? ($nextCode ?? '')) ?>" readonly tabindex="-1">
             </div>
             <div class="col-md-7">
               <label class="form-label required">Nama Produk</label>
-              <input type="text" name="name" class="form-control" placeholder="Nama produk lengkap dan spesifikasi" value="<?= esc(old('name', $item['name'] ?? '')) ?>" required>
+              <input type="text" name="name" class="form-control" minlength="2" maxlength="150" placeholder="Nama produk lengkap dan spesifikasi" value="<?= esc(old('name', $item['name'] ?? '')) ?>" required autofocus>
             </div>
           </div>
 
@@ -68,7 +59,6 @@
                     </option>
                   <?php endforeach; ?>
                 </select>
-                <div class="form-text">Satuan fisik produk (kelola di menu Data Master &rarr; Satuan).</div>
               <?php endif; ?>
             </div>
           </div>
@@ -80,7 +70,6 @@
                 <span class="input-group-text">Rp</span>
                 <input type="text" inputmode="numeric" name="purchase_price" class="form-control font-monospace js-rupiah" value="<?= esc(old('purchase_price', isset($item['purchase_price']) ? (int) $item['purchase_price'] : '')) ?>" placeholder="0" required>
               </div>
-              <div class="form-text">Biaya modal beli per satuan barang.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label required">Harga Jual</label>
@@ -88,22 +77,16 @@
                 <span class="input-group-text">Rp</span>
                 <input type="text" inputmode="numeric" name="selling_price" class="form-control font-monospace js-rupiah" value="<?= esc(old('selling_price', isset($item['selling_price']) ? (int) $item['selling_price'] : '')) ?>" placeholder="0" required>
               </div>
-              <div class="form-text">Harga standar jual ke pelanggan.</div>
             </div>
           </div>
 
           <div class="row g-3 mb-3">
-            <div class="col-md-12">
-              <?php if (isset($item)): ?>
+            <?php if (isset($item)): ?>
+              <div class="col-md-12">
                 <label class="form-label">Stok Saat Ini (Terkonsolidasi Seluruh Gudang)</label>
-                <input type="text" class="form-control bg-light font-monospace fw-bold text-dark" value="<?= esc($item['stock_qty']) ?> <?= esc($item['unit'] ?? 'unit') ?>" readonly>
-                <div class="form-text text-muted">Stok fisik adalah hasil akumulasi transaksi riil dan tidak dapat diedit langsung di master produk.</div>
-              <?php else: ?>
-                <label class="form-label required">Stok Awal Fisik</label>
-                <input type="number" min="0" name="stock_qty" class="form-control" value="<?= esc(old('stock_qty', 0)) ?>" required>
-                <div class="form-text">Saldo awal fisik saat pendaftaran barang (akan otomatis dialokasikan ke Gudang Utama dan tercatat di riwayat mutasi).</div>
-              <?php endif; ?>
-            </div>
+                <input type="text" class="form-control bg-light font-monospace fw-bold text-dark" value="<?= esc($item['stock_qty']) ?> <?= esc($item['unit'] ?? 'unit') ?>" readonly tabindex="-1">
+              </div>
+            <?php endif; ?>
             <div class="col-md-6">
               <label class="form-label required">Batas Stok Minimum (Reorder Point)</label>
               <input type="number" min="0" name="min_stock" class="form-control" value="<?= esc(old('min_stock', $item['min_stock'] ?? 5)) ?>" required>

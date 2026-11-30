@@ -48,6 +48,7 @@ $moduleLabels = [
     'deliveries' => 'Pengiriman Barang',
     'inventory' => 'Persediaan',
     'reports' => 'Laporan',
+    'price-auth' => 'Kode Otorisasi Harga',
 ];
 
 $breadcrumbs = [];
@@ -102,17 +103,17 @@ if ($initials === '') {
 $navBadges = ['so_revision' => 0, 'po_draft' => 0, 'do_scheduled' => 0, 'restock_open' => 0, 'low_stock' => 0];
 try {
     $navDb = \Config\Database::connect();
-    if (in_array($role, ['admin', 'sales', 'manajemen'], true)) {
+    if (in_array($role, ['sales', 'manajemen'], true)) {
         $navBadges['so_revision'] = (int) ($navDb->query("SELECT COUNT(DISTINCT so_number) AS c FROM sales_orders WHERE status = 'revision'")->getRow('c') ?? 0);
     }
-    if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)) {
+    if (in_array($role, ['purchasing', 'manajemen'], true)) {
         $navBadges['po_draft'] = (int) ($navDb->query("SELECT COUNT(DISTINCT po_number) AS c FROM purchase_orders WHERE status = 'draft'")->getRow('c') ?? 0);
         $navBadges['restock_open'] = (int) ($navDb->query("SELECT COUNT(*) AS c FROM restock_alerts WHERE status = 'open'")->getRow('c') ?? 0);
     }
-    if (in_array($role, ['admin', 'gudang', 'manajemen'], true)) {
+    if (in_array($role, ['gudang', 'manajemen'], true)) {
         $navBadges['do_scheduled'] = (int) ($navDb->query("SELECT COUNT(DISTINCT delivery_number) AS c FROM deliveries WHERE status = 'scheduled'")->getRow('c') ?? 0);
     }
-    if (in_array($role, ['admin', 'gudang', 'purchasing', 'manajemen'], true)) {
+    if (in_array($role, ['gudang', 'purchasing', 'manajemen'], true)) {
         $navBadges['low_stock'] = (int) ($navDb->query("SELECT COUNT(*) AS c FROM products WHERE stock_qty <= min_stock")->getRow('c') ?? 0);
     }
 } catch (\Throwable $e) {
@@ -146,6 +147,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
             </a>
           </li>
 
+          <?php if ($role === 'admin'): ?>
           <li class="sidebar-section-label">Data Master</li>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('products') ?>" href="/products" title="Produk">
@@ -153,7 +155,6 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <span class="nav-link-title">Produk</span>
             </a>
           </li>
-          <?php if ($role === 'admin'): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('categories') ?>" href="/categories" title="Kategori">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 4h6v6h-6z"/><path d="M14 4h6v6h-6z"/><path d="M4 14h6v6h-6z"/><path d="M17 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></span>
@@ -166,24 +167,18 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <span class="nav-link-title">Satuan</span>
             </a>
           </li>
-          <?php endif; ?>
-          <?php if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('suppliers') ?>" href="/suppliers" title="Pemasok">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 21l18 0"/><path d="M3 7v1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1m0 1a3 3 0 0 0 6 0v-1h-18l2 -4h14l2 4"/><path d="M5 21l0 -10.15"/><path d="M19 21l0 -10.15"/></svg></span>
               <span class="nav-link-title">Pemasok</span>
             </a>
           </li>
-          <?php endif; ?>
-          <?php if (in_array($role, ['admin', 'sales', 'manajemen'], true)): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('customers') ?>" href="/customers" title="Pelanggan">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/></svg></span>
               <span class="nav-link-title">Pelanggan</span>
             </a>
           </li>
-          <?php endif; ?>
-          <?php if (in_array($role, ['admin', 'gudang', 'manajemen'], true)): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('warehouses') ?>" href="/warehouses" title="Gudang">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 21v-13l9 -4l9 4v13"/><path d="M13 13h4v8h-10v-6h6"/><path d="M13 21v-9a1 1 0 0 0 -1 -1h-2a1 1 0 0 0 -1 1v3"/></svg></span>
@@ -210,7 +205,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               </a>
             </li>
           <?php else: ?>
-            <?php if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)): ?>
+            <?php if (in_array($role, ['purchasing', 'manajemen'], true)): ?>
               <li class="sidebar-section-label">Pembelian</li>
               <li class="nav-item">
                 <a class="nav-link <?= $navActive('purchase-orders') ?>" href="/purchase-orders" title="Pesanan Pembelian (PO)">
@@ -221,7 +216,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
                   </span>
                 </a>
               </li>
-              <?php if (in_array($role, ['admin', 'manajemen'], true)): ?>
+              <?php if ($role === 'manajemen'): ?>
               <li class="nav-item">
                 <a class="nav-link <?= $navActive('goods-receipts') ?>" href="/goods-receipts" title="Terima Barang (GR)">
                   <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3v12"/><path d="M8 11l4 4l4 -4"/><path d="M8 5h-4a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2 -2v-10a2 2 0 0 0 -2 -2h-4"/></svg></span>
@@ -231,7 +226,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <?php endif; ?>
             <?php endif; ?>
 
-            <?php if (in_array($role, ['admin', 'sales', 'manajemen'], true)): ?>
+            <?php if (in_array($role, ['sales', 'manajemen'], true)): ?>
               <li class="sidebar-section-label">Penjualan</li>
               <li class="nav-item">
                 <a class="nav-link <?= $navActive('sales-orders') ?>" href="/sales-orders" title="Pesanan Penjualan (SO)">
@@ -242,7 +237,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
                   </span>
                 </a>
               </li>
-              <?php if (in_array($role, ['admin', 'manajemen'], true)): ?>
+              <?php if ($role === 'manajemen'): ?>
               <li class="nav-item">
                 <a class="nav-link <?= $navActive('deliveries') ?>" href="/deliveries" title="Kirim Barang (DO)">
                   <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5"/></svg></span>
@@ -256,6 +251,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
             <?php endif; ?>
           <?php endif; ?>
 
+          <?php if (in_array($role, ['manajemen', 'purchasing', 'sales', 'gudang'], true)): ?>
           <li class="sidebar-section-label">Persediaan</li>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('inventory') ?>" href="/inventory" title="Stok Produk">
@@ -263,7 +259,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <span class="nav-link-title">Stok Produk</span>
             </a>
           </li>
-          <?php if (in_array($role, ['admin', 'gudang', 'purchasing', 'manajemen'], true)): ?>
+          <?php if (in_array($role, ['gudang', 'purchasing', 'manajemen'], true)): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('inventory/movements') ?>" href="/inventory/movements" title="Mutasi Stok">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg></span>
@@ -271,9 +267,25 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
             </a>
           </li>
           <?php endif; ?>
+          <?php endif; ?>
 
+          <?php if (in_array($role, ['admin', 'manajemen'], true)): ?>
+          <li class="sidebar-section-label">Pengaturan &amp; Audit</li>
+          <li class="nav-item">
+            <a class="nav-link <?= $navActive('audit-logs') ?>" href="/audit-logs" title="Log Aktivitas">
+              <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 3m0 2a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2z"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span>
+              <span class="nav-link-title">Log Aktivitas</span>
+            </a>
+          </li>
+          <?php if ($role === 'manajemen'): ?>
+          <li class="nav-item">
+            <a class="nav-link <?= $navActive('price-auth') ?>" href="/price-auth" title="Kode Otorisasi Harga">
+              <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0z"/><path d="M15 9h.01"/></svg></span>
+              <span class="nav-link-title">Kode Otorisasi Harga</span>
+            </a>
+          </li>
+          <?php endif; ?>
           <?php if ($role === 'admin'): ?>
-          <li class="sidebar-section-label">Pengaturan</li>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('users') ?>" href="/users" title="Pengguna">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg></span>
@@ -286,6 +298,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <span class="nav-link-title">Peran &amp; Akses</span>
             </a>
           </li>
+          <?php endif; ?>
           <?php endif; ?>
         </ul>
         <div class="navbar-side mt-auto pt-2 border-top border-secondary border-opacity-25">
@@ -440,6 +453,22 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('select.js-searchable').forEach(function (el) {
     window.initSearchableSelect(el);
   });
+  document.querySelectorAll('form input[maxlength], form textarea[maxlength]').forEach(function (el) {
+    if (el.readOnly || el.type === 'hidden') return;
+    const max = parseInt(el.getAttribute('maxlength') || '0', 10);
+    if (!max) return;
+    const container = el.closest('.mb-3, [class*="col-"]');
+    const label = container ? container.querySelector('label.form-label') : null;
+    if (!label) return;
+    const counter = document.createElement('span');
+    counter.className = 'float-end text-muted small fw-normal font-monospace';
+    const syncCount = function () {
+      counter.textContent = el.value.length + '/' + max;
+    };
+    syncCount();
+    el.addEventListener('input', syncCount);
+    label.appendChild(counter);
+  });
   <?php $isAuthPage = ! session()->get('user_id') || ($currentPath === 'auth/login' || $currentPath === 'auth'); ?>
   <?php if (! $isAuthPage): ?>
   // Notifikasi Flash message (khusus halaman internal setelah login)
@@ -499,6 +528,23 @@ document.addEventListener('DOMContentLoaded', function () {
   document.addEventListener('submit', function (e) {
     const form = e.target;
     if (!form || form.tagName !== 'FORM') return;
+
+    if ((form.method || '').toUpperCase() === 'POST') {
+      const dangerousRegex = /['";<>\\]/;
+      const inputs = form.querySelectorAll('input[type="text"], input[type="email"], input[type="tel"], input:not([type]), textarea');
+      for (let i = 0; i < inputs.length; i++) {
+        const inp = inputs[i];
+        if (inp.disabled || inp.readOnly) continue;
+        inp.value = inp.value.trim();
+        if (dangerousRegex.test(inp.value)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          inp.focus();
+          alert('Input tidak boleh mengandung karakter khusus berbahaya (\', ", ;, <, >, \\).');
+          return false;
+        }
+      }
+    }
 
     const confirmMsg = form.getAttribute('data-confirm');
     if (confirmMsg && !form.dataset.confirmed) {

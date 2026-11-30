@@ -8,7 +8,7 @@ class PurchaseOrders extends BaseController
 {
     public function index()
     {
-        if ($r = $this->requireRole(['admin', 'purchasing', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Beli.')) return $r;
+        if ($r = $this->requireRole(['purchasing', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Beli.')) return $r;
         $q = trim((string) ($this->request->getGet('q') ?? ''));
         $status = (string) ($this->request->getGet('status') ?? '');
         $start = (string) ($this->request->getGet('start_date') ?? '');
@@ -131,6 +131,7 @@ class PurchaseOrders extends BaseController
         try {
             $lines = [];
             $seen = [];
+            $priceOverrides = [];
             foreach ($productIds as $i => $pid) {
                 $pid = (int) $pid;
                 $qty = (int) ($qtys[$i] ?? 0);
@@ -178,10 +179,20 @@ class PurchaseOrders extends BaseController
                 }
 
                 $seen[$pid] = true;
+                $masterPrice = (float) $prod['purchase_price'];
+                if (abs($price - $masterPrice) > 0.01) {
+                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
+                }
                 $lines[] = ['product_id' => $pid, 'qty' => $qty, 'unit_price' => $price];
             }
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
+            }
+            if (! empty($priceOverrides)) {
+                $authCode = (string) $this->request->getPost('manager_auth_code');
+                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
+                    throw new \RuntimeException('Harga beli diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                }
             }
             $poNumber = $this->nextNumber('purchase_orders', 'po_number', 'PO', 1001);
             $firstId = 0;
@@ -205,6 +216,11 @@ class PurchaseOrders extends BaseController
                     ->update(['status' => 'ordered', 'updated_at' => date('Y-m-d H:i:s')]);
             }
             $db->transCommit();
+            $logDesc = 'Membuat PO baru (' . count($lines) . ' item produk).';
+            if (! empty($priceOverrides)) {
+                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
+            }
+            $this->logActivity('Pesanan Beli (PO)', 'Tambah', $poNumber, $logDesc);
             return redirect()->to('/purchase-orders/show/' . $firstId)->with('success', 'Pesanan Beli berhasil dibuat dengan status Draft. Menunggu persetujuan (ACC) Manajer.');
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -227,7 +243,7 @@ class PurchaseOrders extends BaseController
     }
     public function show($id)
     {
-        if ($r = $this->requireRole(['admin', 'purchasing', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Beli.')) return $r;
+        if ($r = $this->requireRole(['purchasing', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Beli.')) return $r;
         $po = $this->poById((int) $id);
         if (! $po) return redirect()->to('/purchase-orders')->with('error', 'Pesanan Beli tidak ditemukan.');
         $db = \Config\Database::connect();
@@ -262,6 +278,7 @@ class PurchaseOrders extends BaseController
             $db->transRollback();
             return redirect()->to($redirectTarget)->with('error', 'Gagal menyetujui Pesanan Beli.');
         }
+        $this->logActivity('Pesanan Beli (PO)', 'Setujui', $po['po_number'], 'Menyetujui (ACC) Pesanan Beli.');
         return redirect()->to($redirectTarget)->with('success', 'Pesanan Beli berhasil disetujui (ACC). Stok siap diterima oleh petugas Gudang saat barang tiba.');
     }
     public function cancel($id)
@@ -305,6 +322,8 @@ class PurchaseOrders extends BaseController
             $db->transRollback();
             return redirect()->to($redirectTarget)->with('error', 'Gagal membatalkan/menolak Pesanan Beli.');
         }
+        $actLabel = $userRole === 'manajemen' ? 'Tolak' : 'Batalkan';
+        $this->logActivity('Pesanan Beli (PO)', $actLabel, $po['po_number'], $actLabel . ' PO. Alasan: ' . $reason);
         $successMsg = $userRole === 'manajemen' 
             ? 'Pesanan Beli berhasil ditolak beserta alasan penolakannya.' 
             : 'Pesanan Beli berhasil dibatalkan beserta alasannya.';

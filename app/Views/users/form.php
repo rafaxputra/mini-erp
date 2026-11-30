@@ -11,18 +11,18 @@
         <form action="<?= $item ? '/users/update/' . esc($item['id']) : '/users/store' ?>" method="post">
           <div class="mb-3">
             <label class="form-label required">Nama Lengkap</label>
-            <input type="text" name="name" class="form-control" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Nama karyawan / staf" required autofocus>
+            <input type="text" name="name" class="form-control" minlength="2" maxlength="100" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Nama karyawan / staf" required autofocus>
           </div>
           <div class="mb-3">
             <label class="form-label required">Alamat Email</label>
-            <input type="email" name="email" class="form-control" value="<?= esc(old('email', $item['email'] ?? '')) ?>" placeholder="nama@perusahaan.com" required>
+            <input type="email" name="email" class="form-control" maxlength="150" value="<?= esc(old('email', $item['email'] ?? '')) ?>" placeholder="nama@perusahaan.com" required>
             <div class="form-text">Digunakan sebagai username saat masuk ke sistem.</div>
           </div>
           <div class="mb-3">
             <label class="form-label <?= $item ? '' : 'required' ?>">
               Password<?= $item ? ' Baru (Kosongkan bila tidak ingin diganti)' : '' ?>
             </label>
-            <input type="password" name="password" class="form-control" <?= $item ? '' : 'required' ?> minlength="6" placeholder="Minimal 6 karakter">
+            <input type="password" name="password" class="form-control" <?= $item ? '' : 'required' ?> minlength="6" maxlength="100" placeholder="Minimal 6 karakter">
           </div>
           <div class="mb-3">
             <label class="form-label required">Peran Akses (Role)</label>

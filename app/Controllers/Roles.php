@@ -35,7 +35,12 @@ class Roles extends BaseController
         if ((new RoleModel())->where('LOWER(name)', strtolower($name))->first()) {
             return redirect()->back()->withInput()->with('errors', ['name' => 'Nama peran ' . $name . ' sudah dipakai.']);
         }
-        (new RoleModel())->insert(['name' => $name, 'description' => $this->request->getPost('description')]);
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('roles', $desc)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi peran ini sudah digunakan.']);
+        }
+        (new RoleModel())->insert(['name' => $name, 'description' => $desc]);
+        $this->logActivity('Peran', 'Tambah', $name, 'Menambah peran ' . $name);
         return redirect()->to('/roles')->with('success', 'Peran berhasil ditambahkan.');
     }
     public function edit($id)
@@ -59,7 +64,12 @@ class Roles extends BaseController
             if (! $this->validate(['description' => 'permit_empty|max_length[255]'], $messages)) {
                 return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
             }
-            (new RoleModel())->update($id, ['description' => $this->request->getPost('description')]);
+            $newDesc = trim((string) $this->request->getPost('description'));
+            if ($this->hasDuplicateDescription('roles', $newDesc, (int) $id)) {
+                return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi peran ini sudah digunakan.']);
+            }
+            (new RoleModel())->update($id, ['description' => $newDesc]);
+            $this->logActivity('Peran', 'Ubah', $item['name'], $this->buildDiffSummary($item, ['description' => $newDesc], ['description' => 'Deskripsi']));
             return redirect()->to('/roles')->with('success', 'Peran berhasil diubah.');
         }
         $name = strtolower(trim((string) $this->request->getPost('name')));
@@ -77,7 +87,13 @@ class Roles extends BaseController
         if ((new RoleModel())->where('LOWER(name)', strtolower($name))->where('id !=', $id)->first()) {
             return redirect()->back()->withInput()->with('errors', ['name' => 'Nama peran ' . $name . ' sudah dipakai.']);
         }
-        (new RoleModel())->update($id, ['name' => $name, 'description' => $this->request->getPost('description')]);
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('roles', $desc, (int) $id)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi peran ini sudah digunakan.']);
+        }
+        $updateData = ['name' => $name, 'description' => $desc];
+        (new RoleModel())->update($id, $updateData);
+        $this->logActivity('Peran', 'Ubah', $name, $this->buildDiffSummary($item, $updateData, ['name' => 'Nama', 'description' => 'Deskripsi']));
         return redirect()->to('/roles')->with('success', 'Peran berhasil diubah.');
     }
     public function delete($id)
@@ -90,6 +106,7 @@ class Roles extends BaseController
         }
         try {
             (new RoleModel())->delete($id);
+            $this->logActivity('Peran', 'Hapus', $item['name'], 'Menghapus peran ' . $item['name']);
             return redirect()->to('/roles')->with('success', 'Peran berhasil dihapus.');
         } catch (\Throwable $e) {
             return redirect()->to('/roles')->with('error', 'Peran tidak bisa dihapus karena sudah dipakai pengguna.');

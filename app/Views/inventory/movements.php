@@ -68,7 +68,10 @@
             <th>Produk</th>
             <th>Gudang</th>
             <th>Jenis &amp; Referensi</th>
-            <th class="text-center">Perubahan Stok</th>
+            <th class="text-end" style="width: 90px;">Stok Awal</th>
+            <th class="text-end" style="width: 95px;">Masuk (IN)</th>
+            <th class="text-end" style="width: 95px;">Keluar (OUT)</th>
+            <th class="text-end" style="width: 95px;">Stok Akhir</th>
             <th>Catatan</th>
             <th>Oleh</th>
           </tr>
@@ -127,10 +130,27 @@
               <?php endif; ?>
             </div>
           </td>
-          <td class="text-center tabular-nums text-nowrap">
-            <span class="text-secondary small"><?= esc($it['qty_before']) ?> &rarr;</span>
+          <?php
+            $isAdjIn = ! $isIn && ! $isOut && ((int) $it['qty_after'] >= (int) $it['qty_before']);
+            $isAdjOut = ! $isIn && ! $isOut && ((int) $it['qty_after'] < (int) $it['qty_before']);
+          ?>
+          <td class="text-end text-secondary tabular-nums text-nowrap"><?= esc($it['qty_before']) ?></td>
+          <td class="text-end tabular-nums text-nowrap">
+            <?php if ($isIn || $isAdjIn): ?>
+              <span class="badge bg-success-lt fw-bold">+<?= esc($it['qty']) ?></span>
+            <?php else: ?>
+              <span class="text-muted">0</span>
+            <?php endif; ?>
+          </td>
+          <td class="text-end tabular-nums text-nowrap">
+            <?php if ($isOut || $isAdjOut): ?>
+              <span class="badge bg-danger-lt fw-bold">-<?= esc($it['qty']) ?></span>
+            <?php else: ?>
+              <span class="text-muted">0</span>
+            <?php endif; ?>
+          </td>
+          <td class="text-end tabular-nums text-nowrap">
             <strong class="text-dark"><?= esc($it['qty_after']) ?></strong>
-            <span class="badge ms-1 <?= $isIn ? 'bg-success-lt' : ($isOut ? 'bg-danger-lt' : 'bg-warning-lt') ?> fw-bold"><?= $qtyPrefix . esc($it['qty']) ?></span>
           </td>
           <td class="text-secondary small"><?= esc($it['notes']) ?></td>
           <td class="text-secondary small"><?= esc($it['user_name']) ?></td>

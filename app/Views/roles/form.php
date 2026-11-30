@@ -11,7 +11,7 @@
         <form action="<?= $item ? '/roles/update/' . esc($item['id']) : '/roles/store' ?>" method="post">
           <div class="mb-3">
             <label class="form-label required">Nama Peran (Kode Identifier)</label>
-            <input type="text" name="name" class="form-control font-monospace" value="<?= esc(old('name', $item['name'] ?? '')) ?>" <?= $isCore ? 'readonly' : 'required autofocus' ?> placeholder="Contoh: supervisor">
+            <input type="text" name="name" class="form-control font-monospace" minlength="2" maxlength="20" value="<?= esc(old('name', $item['name'] ?? '')) ?>" <?= $isCore ? 'readonly' : 'required autofocus' ?> placeholder="Contoh: supervisor">
             <?php if ($isCore): ?>
               <div class="form-text text-muted">Peran sistem ini tidak dapat diganti namanya demi integritas hak akses sistem.</div>
             <?php else: ?>
@@ -20,7 +20,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Deskripsi Tanggung Jawab</label>
-            <textarea name="description" class="form-control" rows="3" placeholder="Deskripsi tugas dan hak wewenang peran ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
+            <textarea name="description" class="form-control" rows="3" maxlength="255" placeholder="Deskripsi tugas dan hak wewenang peran ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
           </div>
           <div class="d-flex align-items-center gap-2 pt-2 border-top">
             <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1">

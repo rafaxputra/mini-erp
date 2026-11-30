@@ -90,6 +90,11 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {
     $routes->post('deliveries/cancel/(:num)', 'Deliveries::cancel/$1');
     $routes->get('inventory', 'Inventory::index');
     $routes->get('inventory/movements', 'Inventory::movements');
+    $routes->get('audit-logs', 'AuditLogs::index');
+    $routes->get('price-auth', 'PriceAuth::index');
+    $routes->get('price-auth/current', 'PriceAuth::current');
+    $routes->post('price-auth/regenerate', 'PriceAuth::regenerate');
+    $routes->post('price-auth/mode', 'PriceAuth::updateMode');
     $routes->get('reports', static fn () => redirect()->to('/dashboard'));
     $routes->get('reports/(:any)', static fn () => redirect()->to('/dashboard'));
 });

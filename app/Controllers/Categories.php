@@ -24,7 +24,12 @@ class Categories extends BaseController
         if ((new CategoryModel())->where('LOWER(name)', strtolower($catName))->first()) {
             return redirect()->back()->withInput()->with('errors', ['name' => 'Nama kategori ' . $catName . ' sudah dipakai.']);
         }
-        (new CategoryModel())->insert(['name' => $this->request->getPost('name'), 'description' => $this->request->getPost('description')]);
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('categories', $desc)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi kategori ini sudah digunakan.']);
+        }
+        (new CategoryModel())->insert(['name' => $catName, 'description' => $desc]);
+        $this->logActivity('Kategori', 'Tambah', $catName, 'Menambah kategori ' . $catName);
         return redirect()->to('/categories')->with('success', 'Kategori berhasil ditambahkan.');
     }
     public function edit($id)
@@ -45,7 +50,17 @@ class Categories extends BaseController
         if ((new CategoryModel())->where('LOWER(name)', strtolower($catName))->where('id !=', $id)->first()) {
             return redirect()->back()->withInput()->with('errors', ['name' => 'Nama kategori ' . $catName . ' sudah dipakai.']);
         }
-        (new CategoryModel())->update($id, ['name' => $this->request->getPost('name'), 'description' => $this->request->getPost('description')]);
+        $desc = trim((string) $this->request->getPost('description'));
+        if ($this->hasDuplicateDescription('categories', $desc, (int) $id)) {
+            return redirect()->back()->withInput()->with('errors', ['description' => 'Deskripsi kategori ini sudah digunakan.']);
+        }
+        $oldItem = (new CategoryModel())->find($id);
+        $updateData = ['name' => $catName, 'description' => $desc];
+        (new CategoryModel())->update($id, $updateData);
+        if ($oldItem) {
+            $diff = $this->buildDiffSummary($oldItem, $updateData, ['name' => 'Nama', 'description' => 'Deskripsi']);
+            $this->logActivity('Kategori', 'Ubah', $catName, $diff);
+        }
         return redirect()->to('/categories')->with('success', 'Kategori berhasil diubah.');
     }
     public function delete($id)
@@ -56,8 +71,12 @@ class Categories extends BaseController
             return redirect()->to('/categories')->with('error', 'Kategori tidak bisa dihapus karena masih digunakan oleh produk di katalog.');
         }
 
+        $cat = (new CategoryModel())->find($id);
         try {
             (new CategoryModel())->delete($id);
+            if ($cat) {
+                $this->logActivity('Kategori', 'Hapus', $cat['name'], 'Menghapus kategori ' . $cat['name']);
+            }
             return redirect()->to('/categories')->with('success', 'Kategori berhasil dihapus.');
         } catch (\Throwable $e) {
             return redirect()->to('/categories')->with('error', 'Kategori tidak bisa dihapus karena masih terikat data lain.');

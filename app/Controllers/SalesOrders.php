@@ -8,7 +8,7 @@ class SalesOrders extends BaseController
 {
     public function index()
     {
-        if ($r = $this->requireRole(['admin', 'sales', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Jual.')) return $r;
+        if ($r = $this->requireRole(['sales', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Jual.')) return $r;
         $q = trim((string) ($this->request->getGet('q') ?? ''));
         $status = (string) ($this->request->getGet('status') ?? '');
         $start = (string) ($this->request->getGet('start_date') ?? '');
@@ -104,6 +104,7 @@ class SalesOrders extends BaseController
         try {
             $lines = [];
             $seen = [];
+            $priceOverrides = [];
             foreach ($productIds as $i => $pid) {
                 $pid = (int) $pid;
                 $qty = (int) ($qtys[$i] ?? 0);
@@ -118,17 +119,20 @@ class SalesOrders extends BaseController
                     throw new \RuntimeException('Baris ' . $row . ': produk tidak ditemukan.');
                 }
                 $prodName = $prod['name'] . ' (' . $prod['code'] . ')';
-                $price = (float) $prod['selling_price'];
+                $masterPrice = (float) $prod['selling_price'];
                 if ($qty <= 0) {
                     throw new \RuntimeException($prodName . ': jumlah harus lebih dari nol, diisi ' . $qty . '.');
                 }
                 if ($price < 0) {
-                    throw new \RuntimeException($prodName . ': harga jual master produk tidak boleh negatif.');
+                    throw new \RuntimeException($prodName . ': harga jual tidak boleh negatif.');
                 }
                 if ($price < (float) $prod['purchase_price']) {
                     $minFmt = 'Rp ' . number_format((float) $prod['purchase_price'], 0, ',', '.');
                     $priceFmt = 'Rp ' . number_format($price, 0, ',', '.');
                     throw new \RuntimeException("Harga jual {$prodName} ({$priceFmt}) tidak boleh lebih rendah dari harga belinya ({$minFmt}).");
+                }
+                if (abs($price - $masterPrice) > 0.01) {
+                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
                 }
                 $stockSvc = new \App\Libraries\StockService();
                 $availInWh = $stockSvc->stockInWarehouse($pid, $warehouseId);
@@ -149,6 +153,12 @@ class SalesOrders extends BaseController
             }
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
+            }
+            if (! empty($priceOverrides)) {
+                $authCode = (string) $this->request->getPost('manager_auth_code');
+                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
+                    throw new \RuntimeException('Harga jual diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                }
             }
             $soNumber = $this->nextNumber('sales_orders', 'so_number', 'SO', 1002);
             $firstId = 0;
@@ -185,6 +195,11 @@ class SalesOrders extends BaseController
                 }
             }
             $db->transCommit();
+            $logDesc = 'Membuat & mengonfirmasi SO baru (' . count($lines) . ' item produk).';
+            if (! empty($priceOverrides)) {
+                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
+            }
+            $this->logActivity('Pesanan Jual (SO)', 'Tambah', $soNumber, $logDesc);
             $msg = $hasShortage
                 ? 'Pesanan Jual berhasil dibuat & langsung dikonfirmasi. Stok tersedia berkurang dan notifikasi kekurangan stok telah dikirim ke Staff Purchasing.'
                 : 'Pesanan Jual berhasil dibuat & langsung dikonfirmasi. Stok gudang berkurang sesuai jumlah pesanan.';
@@ -204,7 +219,7 @@ class SalesOrders extends BaseController
     }
     public function show($id)
     {
-        if ($r = $this->requireRole(['admin', 'sales', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Jual.')) return $r;
+        if ($r = $this->requireRole(['sales', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Pesanan Jual.')) return $r;
         $so = $this->soById((int) $id);
         if (! $so) return redirect()->to('/sales-orders')->with('error', 'Pesanan Jual tidak ditemukan.');
         $db = \Config\Database::connect();
@@ -295,6 +310,7 @@ class SalesOrders extends BaseController
             $db->transRollback();
             return redirect()->to('/sales-orders/show/' . $id)->with('error', 'Gagal membatalkan Pesanan Jual: ' . $e->getMessage());
         }
+        $this->logActivity('Pesanan Jual (SO)', 'Batalkan', $so['so_number'], 'Membatalkan SO dan mengembalikan stok. Alasan: ' . $reason);
         return redirect()->to('/sales-orders/show/' . $id)->with('success', 'Pesanan Jual berhasil dibatalkan dan stok yang telah dialokasikan sudah dikembalikan.');
     }
 
@@ -426,6 +442,7 @@ class SalesOrders extends BaseController
             // 2. Validasi seluruh item baru setelah stok lama dikembalikan
             $lines = [];
             $seen = [];
+            $priceOverrides = [];
             foreach ($productIds as $i => $pid) {
                 $pid = (int) $pid;
                 $qty = (int) ($qtys[$i] ?? 0);
@@ -440,17 +457,20 @@ class SalesOrders extends BaseController
                     throw new \RuntimeException('Baris ' . $row . ': produk tidak ditemukan.');
                 }
                 $prodName = $prod['name'] . ' (' . $prod['code'] . ')';
-                $price = (float) $prod['selling_price'];
+                $masterPrice = (float) $prod['selling_price'];
                 if ($qty <= 0) {
                     throw new \RuntimeException($prodName . ': jumlah harus lebih dari nol, diisi ' . $qty . '.');
                 }
                 if ($price < 0) {
-                    throw new \RuntimeException($prodName . ': harga jual master produk tidak boleh negatif.');
+                    throw new \RuntimeException($prodName . ': harga jual tidak boleh negatif.');
                 }
                 if ($price < (float) $prod['purchase_price']) {
                     $minFmt = 'Rp ' . number_format((float) $prod['purchase_price'], 0, ',', '.');
                     $priceFmt = 'Rp ' . number_format($price, 0, ',', '.');
                     throw new \RuntimeException("Harga jual {$prodName} ({$priceFmt}) tidak boleh lebih rendah dari harga belinya ({$minFmt}).");
+                }
+                if (abs($price - $masterPrice) > 0.01) {
+                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
                 }
                 $availInWh = $stockSvc->stockInWarehouse($pid, $warehouseId);
                 $deductQty = min($qty, max(0, $availInWh));
@@ -471,6 +491,12 @@ class SalesOrders extends BaseController
 
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
+            }
+            if (! empty($priceOverrides)) {
+                $authCode = (string) $this->request->getPost('manager_auth_code');
+                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
+                    throw new \RuntimeException('Harga jual diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                }
             }
 
             // 3. Hapus baris lama (bersihkan dulu baris DO yang sudah dibatalkan agar tidak terhalang FK) dan simpan baris baru
@@ -519,6 +545,11 @@ class SalesOrders extends BaseController
             }
 
             $db->transCommit();
+            $logDesc = 'Menyimpan revisi SO (' . count($lines) . ' item produk).';
+            if (! empty($priceOverrides)) {
+                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
+            }
+            $this->logActivity('Pesanan Jual (SO)', 'Revisi', $so['so_number'], $logDesc);
             $msg = $hasShortage
                 ? 'Revisi Pesanan Jual ' . $so['so_number'] . ' berhasil disimpan. Stok diperbarui dan notifikasi kekurangan baru dikirim ke Purchasing.'
                 : 'Revisi Pesanan Jual ' . $so['so_number'] . ' berhasil disimpan dan stok gudang otomatis disesuaikan.';

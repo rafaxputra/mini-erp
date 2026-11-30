@@ -46,6 +46,7 @@ class Users extends BaseController
             'role_id' => (int) $this->request->getPost('role_id'),
             'is_active' => true,
         ]);
+        $this->logActivity('Pengguna', 'Tambah', $email, 'Menambah pengguna ' . $this->request->getPost('name'));
         return redirect()->to('/users')->with('success', 'Pengguna berhasil ditambahkan.');
     }
     public function edit($id)
@@ -96,6 +97,11 @@ class Users extends BaseController
             return redirect()->back()->withInput()->with('error', 'Akun sendiri tidak bisa dinonaktifkan.');
         }
         (new UserModel())->update($id, $data);
+        $diff = $this->buildDiffSummary($item, $data, ['name' => 'Nama', 'email' => 'Email', 'role_id' => 'ID Peran']);
+        if ($password !== '' && $password !== null) {
+            $diff .= ($diff === 'Tidak ada perubahan nilai.' ? 'Password diperbarui' : '; Password diperbarui');
+        }
+        $this->logActivity('Pengguna', 'Ubah', $email, $diff);
         return redirect()->to('/users')->with('success', 'Pengguna berhasil diubah.');
     }
     public function toggle($id)
@@ -108,6 +114,7 @@ class Users extends BaseController
         if (! $item) return redirect()->to('/users')->with('error', 'Pengguna tidak ditemukan.');
         $newActive = ! (bool) $item['is_active'];
         (new UserModel())->update($id, ['is_active' => $newActive]);
+        $this->logActivity('Pengguna', 'Ubah', $item['email'], ($newActive ? 'Mengaktifkan' : 'Menonaktifkan') . ' akun ' . $item['name']);
         return redirect()->to('/users')->with('success', $newActive ? 'Pengguna berhasil diaktifkan.' : 'Pengguna berhasil dinonaktifkan.');
     }
     private function roles(): array

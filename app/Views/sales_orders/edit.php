@@ -93,7 +93,7 @@
             <td>
               <div class="input-group">
                 <span class="input-group-text">Rp</span>
-                <input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" value="<?= number_format((float) $it['unit_price'], 0, ',', '.') ?>" placeholder="0" readonly tabindex="-1" style="background-color: #f8fafc; cursor: not-allowed;" title="Harga satuan jual mengikuti harga master produk" required>
+                <input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" value="<?= number_format((float) $it['unit_price'], 0, ',', '.') ?>" placeholder="0" required>
               </div>
             </td>
             <td class="subtotal text-end font-monospace">Rp 0</td>
@@ -110,6 +110,18 @@
     <div class="card-footer bg-transparent d-flex justify-content-end align-items-center gap-2">
       <span class="text-secondary">Total Nilai Pesanan:</span>
       <strong class="fs-4 text-primary font-monospace" id="totalAmount">Rp 0</strong>
+    </div>
+  </div>
+
+  <div id="priceOverrideAuthBox" class="alert alert-warning border-warning mb-3" style="display:none;">
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div>
+        <div class="fw-bold">Otorisasi Manajer Diperlukan</div>
+        <div class="small">Anda mengubah harga satuan jual dari harga master produk. Minta dan masukkan kode otorisasi dari Manajer untuk menyimpan revisi SO ini.</div>
+      </div>
+      <div style="min-width: 240px;">
+        <input type="password" name="manager_auth_code" id="managerAuthCodeInput" class="form-control font-monospace text-center" placeholder="Masukkan kode dari Manajer" autocomplete="off">
+      </div>
     </div>
   </div>
 
@@ -267,6 +279,36 @@ function recalc() {
     checkQtyStockWarning(row);
   });
   document.getElementById('totalAmount').textContent = 'Rp ' + total.toLocaleString('id-ID');
+  checkPriceOverrides();
+}
+
+function checkPriceOverrides() {
+  let changed = false;
+  document.querySelectorAll('#detailRows tr').forEach(function (row) {
+    const sel = row.querySelector('.product-select');
+    const priceInput = row.querySelector('.price');
+    const opt = sel ? Array.from(sel.options).find(o => o.value === sel.value) : null;
+    if (!opt || !opt.value) {
+      priceInput?.classList.remove('border-warning');
+      return;
+    }
+    const masterPrice = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+    const currentPrice = Math.round(priceValue(priceInput));
+    if (currentPrice !== masterPrice) {
+      changed = true;
+      priceInput.classList.add('border-warning');
+    } else {
+      priceInput.classList.remove('border-warning');
+    }
+  });
+  const box = document.getElementById('priceOverrideAuthBox');
+  const inp = document.getElementById('managerAuthCodeInput');
+  if (box && inp) {
+    box.style.display = changed ? '' : 'none';
+    inp.required = changed;
+    if (!changed) inp.value = '';
+  }
+  return changed;
 }
 function bindPrice(input) {
   input.addEventListener('input', function () { formatRupiahInput(input); recalc(); });
@@ -346,7 +388,7 @@ function addRow() {
     + '<td><input type="text" class="form-control text-center readonly-stat-box wh-stock-box" value="-" readonly tabindex="-1" title="Stok tersedia di gudang terpilih"></td>'
     + '<td><input type="text" class="form-control text-center readonly-stat-box total-stock-box" value="-" readonly tabindex="-1" title="Total stok di seluruh gudang"></td>'
     + '<td><input type="number" name="qty[]" class="form-control qty text-center" min="1" value="1" style="min-width: 80px; font-weight: 600; font-size: 0.95rem;" required></td>'
-    + '<td><div class="input-group"><span class="input-group-text">Rp</span><input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" placeholder="0" readonly tabindex="-1" style="background-color: #f8fafc; cursor: not-allowed;" title="Harga satuan jual mengikuti harga master produk" required></div></td>'
+    + '<td><div class="input-group"><span class="input-group-text">Rp</span><input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" placeholder="0" required></div></td>'
     + '<td class="subtotal text-end font-monospace">Rp 0</td>'
     + '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this);" title="Hapus baris"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="16" height="16" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg></button></td>';
   tbody.appendChild(row);
@@ -412,5 +454,17 @@ document.querySelectorAll('#detailRows .product-select').forEach(function (sel) 
 syncAllProductStockLabels();
 updateProductDropdowns();
 recalc();
+
+(document.getElementById('soEditForm') || document.querySelector('form[action*="/sales-orders/update"]'))?.addEventListener('submit', function (e) {
+  if (checkPriceOverrides()) {
+    const authInp = document.getElementById('managerAuthCodeInput');
+    if (!authInp || !authInp.value.trim()) {
+      e.preventDefault();
+      alert('Harga produk diubah dari harga master. Masukkan kode otorisasi dari Manajer terlebih dahulu.');
+      authInp?.focus();
+      return false;
+    }
+  }
+});
 </script>
 <?= $this->endSection() ?>

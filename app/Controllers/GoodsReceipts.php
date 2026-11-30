@@ -9,7 +9,7 @@ class GoodsReceipts extends BaseController
 {
     public function index()
     {
-        if ($r = $this->requireRole(['admin', 'gudang', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Barang Masuk.')) return $r;
+        if ($r = $this->requireRole(['gudang', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Barang Masuk.')) return $r;
         $db = \Config\Database::connect();
         $q = trim((string) ($this->request->getGet('q') ?? ''));
         $status = trim((string) ($this->request->getGet('status') ?? ''));
@@ -214,6 +214,7 @@ class GoodsReceipts extends BaseController
                 $db->table('purchase_orders')->where('po_number', $po['po_number'])->update(['status' => 'received', 'updated_at' => date('Y-m-d H:i:s')]);
             }
             $db->transCommit();
+            $this->logActivity('Barang Masuk (GR)', 'Terima', $grNumber, 'Mencatat penerimaan barang untuk PO ' . $po['po_number'] . ' (' . count($lines) . ' item).');
             return redirect()->to('/goods-receipts')->with('success', 'Barang Masuk berhasil disimpan. Stok bertambah sesuai jumlah yang diterima.');
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -223,7 +224,7 @@ class GoodsReceipts extends BaseController
 
     public function show($id)
     {
-        if ($r = $this->requireRole(['admin', 'gudang', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Detail Barang Masuk.')) return $r;
+        if ($r = $this->requireRole(['gudang', 'manajemen'], '/dashboard', 'Peran Anda tidak diizinkan melihat Detail Barang Masuk.')) return $r;
         $grRow = (new GoodsReceiptModel())->find((int) $id);
         if (! $grRow) {
             return redirect()->to('/goods-receipts')->with('error', 'Data penerimaan barang tidak ditemukan.');

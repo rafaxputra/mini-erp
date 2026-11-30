@@ -12,17 +12,17 @@
           <div class="row g-3">
             <div class="col-sm-5">
               <label class="form-label required">Kode Satuan</label>
-              <input type="text" name="code" class="form-control font-monospace" value="<?= esc(old('code', $item['code'] ?? '')) ?>" placeholder="Contoh: pcs, rim, box" required autofocus>
+              <input type="text" name="code" class="form-control font-monospace" maxlength="20" value="<?= esc(old('code', $item['code'] ?? '')) ?>" placeholder="Contoh: pcs, rim, box" required autofocus>
               <div class="form-text">Singkatan satuan (huruf kecil).</div>
             </div>
             <div class="col-sm-7">
               <label class="form-label required">Nama Satuan</label>
-              <input type="text" name="name" class="form-control" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Pieces (Buah)" required>
+              <input type="text" name="name" class="form-control" minlength="2" maxlength="100" value="<?= esc(old('name', $item['name'] ?? '')) ?>" placeholder="Contoh: Pieces (Buah)" required>
               <div class="form-text">Label lengkap nama satuan.</div>
             </div>
             <div class="col-12">
               <label class="form-label">Deskripsi</label>
-              <textarea name="description" class="form-control" rows="3" placeholder="Keterangan singkat satuan barang ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
+              <textarea name="description" class="form-control" rows="3" maxlength="255" placeholder="Keterangan singkat satuan barang ini"><?= esc(old('description', $item['description'] ?? '')) ?></textarea>
             </div>
           </div>
           <div class="d-flex align-items-center gap-2 pt-3 mt-3 border-top">

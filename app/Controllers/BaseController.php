@@ -101,8 +101,84 @@ abstract class BaseController extends Controller
         $n = (int) ($db->query('SELECT nextval(?) AS v', [$seqName])->getRow('v') ?? 1);
         return $todayPrefix . str_pad((string) $n, 3, '0', STR_PAD_LEFT);
     }
+    protected function nextMasterCode(string $table, string $prefix, int $pad = 3): string
+    {
+        $db = \Config\Database::connect();
+        $pattern = '^' . preg_quote($prefix, '/') . '-[0-9]+$';
+        $row = $db->query(
+            "SELECT COALESCE(MAX(CAST(SUBSTRING(code FROM '[0-9]+$') AS INTEGER)), 0) AS max_seq FROM {$table} WHERE code ~ ?",
+            [$pattern]
+        )->getRowArray();
+        $next = ((int) ($row['max_seq'] ?? 0)) + 1;
+        return $prefix . '-' . str_pad((string) $next, $pad, '0', STR_PAD_LEFT);
+    }
+    protected function rejectDangerousChars(array $fieldLabels)
+    {
+        foreach ($fieldLabels as $field => $label) {
+            $val = $this->request->getPost($field);
+            if (is_array($val)) {
+                foreach ($val as $v) {
+                    if (is_string($v) && preg_match('/[\'";<>\\\\]/', $v)) {
+                        return redirect()->back()->withInput()->with('error', $label . ' tidak boleh mengandung karakter khusus berbahaya (\', ", ;, <, >, \\).');
+                    }
+                }
+            } elseif (is_string($val) && preg_match('/[\'";<>\\\\]/', $val)) {
+                return redirect()->back()->withInput()->with('error', $label . ' tidak boleh mengandung karakter khusus berbahaya (\', ", ;, <, >, \\).');
+            }
+        }
+        return null;
+    }
     protected function fmtRupiah($value): string
     {
         return 'Rp ' . number_format((float) $value, 0, ',', '.');
+    }
+    protected function logActivity(string $module, string $action, ?string $refCode, string $description, ?int $userId = null, ?string $userName = null, ?string $userRole = null): void
+    {
+        try {
+            \Config\Database::connect()->table('audit_logs')->insert([
+                'user_id' => $userId ?? ($this->userId() ?: null),
+                'user_name' => $userName ?? ((string) (session()->get('user_name') ?: 'Sistem')),
+                'user_role' => $userRole ?? ((string) (session()->get('user_role') ?: '-')),
+                'module' => $module,
+                'action' => $action,
+                'reference_code' => $refCode,
+                'description' => $description,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        } catch (\Throwable $e) {
+            // Jangan gagalkan transaksi utama jika pencatatan log gagal
+        }
+    }
+    protected function buildDiffSummary(array $before, array $after, array $fieldLabels, array $currencyFields = []): string
+    {
+        $changes = [];
+        foreach ($fieldLabels as $key => $label) {
+            $oldVal = $before[$key] ?? '';
+            $newVal = $after[$key] ?? '';
+            if (in_array($key, $currencyFields, true)) {
+                if ((float) $oldVal !== (float) $newVal) {
+                    $changes[] = $label . ': ' . $this->fmtRupiah($oldVal) . ' -> ' . $this->fmtRupiah($newVal);
+                }
+            } elseif ((string) $oldVal !== (string) $newVal) {
+                $oldDisp = (string) $oldVal === '' ? '-' : (string) $oldVal;
+                $newDisp = (string) $newVal === '' ? '-' : (string) $newVal;
+                $changes[] = $label . ': ' . $oldDisp . ' -> ' . $newDisp;
+            }
+        }
+        return empty($changes) ? 'Tidak ada perubahan nilai.' : implode('; ', $changes);
+    }
+
+    protected function hasDuplicateDescription(string $table, ?string $description, ?int $ignoreId = null): bool
+    {
+        $clean = mb_strtolower(trim((string) $description));
+        if ($clean === '') {
+            return false;
+        }
+        $builder = \Config\Database::connect()->table($table)
+            ->where("LOWER(TRIM(COALESCE(description, ''))) =", $clean);
+        if ($ignoreId !== null) {
+            $builder->where('id !=', $ignoreId);
+        }
+        return $builder->countAllResults() > 0;
     }
 }

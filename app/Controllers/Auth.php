@@ -34,10 +34,14 @@ class Auth extends BaseController
             return redirect()->to('/auth/login')->withInput()->with('error', 'Akun tidak aktif. Hubungi admin.');
         }
         session()->set(['user_id' => $user['id'], 'user_name' => $user['name'], 'user_email' => $user['email'], 'user_role' => $user['role_name']]);
+        $this->logActivity('Autentikasi', 'Login', $user['email'], 'Pengguna berhasil login ke sistem.', (int) $user['id'], $user['name'], $user['role_name']);
         return redirect()->to('/dashboard')->with('success', 'Selamat datang, ' . $user['name'] . '.');
     }
     public function logout()
     {
+        if (session()->get('user_id')) {
+            $this->logActivity('Autentikasi', 'Logout', (string) session()->get('user_email'), 'Pengguna keluar dari sistem.');
+        }
         session()->destroy();
         return redirect()->to('/auth/login')->with('success', 'Anda sudah logout.');
     }

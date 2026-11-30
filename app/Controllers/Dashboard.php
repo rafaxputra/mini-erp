@@ -643,11 +643,11 @@ class Dashboard extends BaseController
                 'type' => 'Produk',
                 'title' => esc($p['name']) . ' (' . esc($p['code']) . ')',
                 'subtitle' => 'Stok: ' . $p['stock_qty'] . ' ' . $p['unit'],
-                'url' => '/inventory?q=' . urlencode($p['code']),
+                'url' => ($role === 'admin' ? '/products?q=' : '/inventory?q=') . urlencode($p['code']),
             ];
         }
 
-        if (in_array($role, ['admin', 'sales', 'manajemen'], true)) {
+        if (in_array($role, ['sales', 'manajemen'], true)) {
             $sos = $db->query("SELECT MIN(id) AS id, so_number, MIN(status) AS status FROM sales_orders WHERE so_number ILIKE ? GROUP BY so_number ORDER BY MIN(id) DESC LIMIT 4", [$like])->getResultArray();
             foreach ($sos as $so) {
                 $items[] = [
@@ -659,7 +659,7 @@ class Dashboard extends BaseController
             }
         }
 
-        if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)) {
+        if (in_array($role, ['purchasing', 'manajemen'], true)) {
             $pos = $db->query("SELECT MIN(id) AS id, po_number, MIN(status) AS status FROM purchase_orders WHERE po_number ILIKE ? GROUP BY po_number ORDER BY MIN(id) DESC LIMIT 4", [$like])->getResultArray();
             foreach ($pos as $po) {
                 $items[] = [
@@ -692,7 +692,7 @@ class Dashboard extends BaseController
             }
         }
 
-        if (in_array($role, ['admin', 'sales', 'manajemen'], true)) {
+        if ($role === 'admin') {
             $custs = $db->query("SELECT id, name, phone FROM customers WHERE name ILIKE ? LIMIT 3", [$like])->getResultArray();
             foreach ($custs as $c) {
                 $items[] = [
@@ -702,9 +702,7 @@ class Dashboard extends BaseController
                     'url' => '/customers',
                 ];
             }
-        }
 
-        if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)) {
             $sups = $db->query("SELECT id, name, phone FROM suppliers WHERE name ILIKE ? LIMIT 3", [$like])->getResultArray();
             foreach ($sups as $s) {
                 $items[] = [
@@ -721,7 +719,7 @@ class Dashboard extends BaseController
 
     public function poPreview(int $id)
     {
-        if (! in_array(session()->get('user_role'), ['admin', 'manajemen', 'purchasing'], true)) {
+        if (! in_array(session()->get('user_role'), ['manajemen', 'purchasing'], true)) {
             return $this->response->setStatusCode(403)->setJSON(['error' => 'Akses ditolak']);
         }
         $db = \Config\Database::connect();
@@ -750,7 +748,7 @@ class Dashboard extends BaseController
 
     public function soPreview(int $id)
     {
-        if (! in_array(session()->get('user_role'), ['admin', 'manajemen', 'sales'], true)) {
+        if (! in_array(session()->get('user_role'), ['manajemen', 'sales'], true)) {
             return $this->response->setStatusCode(403)->setJSON(['error' => 'Akses ditolak']);
         }
         $db = \Config\Database::connect();
@@ -788,7 +786,6 @@ class Dashboard extends BaseController
         // Role guard untuk export yang perlu-perlu saja
         $allowedByRole = [
             'manajemen' => ['sales', 'purchase', 'stock'],
-            'admin' => ['stock'],
             'sales' => ['sales'],
             'purchasing' => ['purchase'],
             'gudang' => ['stock'],
@@ -1053,13 +1050,15 @@ class Dashboard extends BaseController
     public function exportPdf()
     {
         $role = (string) session()->get('user_role');
+        if ($role === 'admin') {
+            return redirect()->to('/dashboard')->with('error', 'Peran Anda tidak diizinkan mengekspor laporan PDF.');
+        }
         $period = $this->resolvePeriod();
         $start = $period['startDate'];
         $end = $period['endDate'];
 
         $allowedSections = match ($role) {
             'manajemen'          => ['summary', 'sales', 'purchase', 'stock', 'top_products', 'low_stock'],
-            'admin'              => ['summary', 'stock', 'low_stock'],
             'sales'              => ['summary', 'sales', 'top_products', 'low_stock'],
             'purchasing'         => ['summary', 'purchase', 'stock', 'low_stock'],
             'gudang'             => ['summary', 'stock', 'low_stock'],
