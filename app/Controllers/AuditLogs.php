@@ -33,29 +33,44 @@ class AuditLogs extends BaseController
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) $start = '';
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) $end = '';
 
-        $builder = $db->table('audit_logs');
+        $baseBuilder = $db->table('audit_logs');
         if ($isAdminOnlyScope) {
-            $builder->whereIn('module', self::ADMIN_MODULES);
+            $baseBuilder->whereIn('module', self::ADMIN_MODULES);
         }
         if ($q !== '') {
-            $builder->groupStart()
+            $baseBuilder->groupStart()
                 ->like('user_name', $q, 'both', null, true)
                 ->orLike('reference_code', $q, 'both', null, true)
                 ->orLike('description', $q, 'both', null, true)
                 ->orLike('module', $q, 'both', null, true)
                 ->groupEnd();
         }
-        if ($module !== '') {
-            $builder->where('module', $module);
-        }
         if ($action !== '') {
-            $builder->where('action', $action);
+            $baseBuilder->where('action', $action);
         }
         if ($start !== '') {
-            $builder->where('created_at >=', $start . ' 00:00:00');
+            $baseBuilder->where('created_at >=', $start . ' 00:00:00');
         }
         if ($end !== '') {
-            $builder->where('created_at <=', $end . ' 23:59:59');
+            $baseBuilder->where('created_at <=', $end . ' 23:59:59');
+        }
+
+        $countRows = (clone $baseBuilder)
+            ->select('module, COUNT(*) AS total')
+            ->groupBy('module')
+            ->get()
+            ->getResultArray();
+        $moduleCounts = [];
+        $totalAll = 0;
+        foreach ($countRows as $cr) {
+            $cnt = (int) $cr['total'];
+            $moduleCounts[(string) $cr['module']] = $cnt;
+            $totalAll += $cnt;
+        }
+
+        $builder = clone $baseBuilder;
+        if ($module !== '') {
+            $builder->where('module', $module);
         }
 
         $total = (clone $builder)->countAllResults(false);
@@ -96,6 +111,8 @@ class AuditLogs extends BaseController
             'title' => 'Log Aktivitas Sistem',
             'items' => $items,
             'modules' => $modules,
+            'moduleCounts' => $moduleCounts,
+            'totalAll' => $totalAll,
             'actions' => $actions,
             'q' => $q,
             'module' => $module,
