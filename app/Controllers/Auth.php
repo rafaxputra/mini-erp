@@ -28,9 +28,19 @@ class Auth extends BaseController
         }
         $user = (new UserModel())->select('users.*, roles.name AS role_name')->join('roles', 'roles.id = users.role_id')->where('LOWER(email)', $email)->first();
         if (! $user || ! password_verify($this->request->getPost('password'), $user['password_hash'])) {
+            $this->logActivity(
+                'Autentikasi',
+                'Login Gagal',
+                $email,
+                'Percobaan login gagal: email atau password salah.',
+                $user ? (int) $user['id'] : null,
+                $user ? $user['name'] : $email,
+                $user ? $user['role_name'] : '-'
+            );
             return redirect()->to('/auth/login')->withInput()->with('error', 'Email atau password salah.');
         }
         if (! $user['is_active']) {
+            $this->logActivity('Autentikasi', 'Login Gagal', $email, 'Percobaan login ditolak: akun tidak aktif.', (int) $user['id'], $user['name'], $user['role_name']);
             return redirect()->to('/auth/login')->withInput()->with('error', 'Akun tidak aktif. Hubungi admin.');
         }
         session()->set(['user_id' => $user['id'], 'user_name' => $user['name'], 'user_email' => $user['email'], 'user_role' => $user['role_name']]);

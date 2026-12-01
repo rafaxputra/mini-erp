@@ -188,15 +188,7 @@ class PurchaseOrders extends BaseController
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
-            if (! empty($priceOverrides)) {
-                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
-                if ($authCode === '') {
-                    throw new \RuntimeException('Karena harga beli berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
-                }
-                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
-                }
-            }
+            $this->assertManagerPriceAuth('Pesanan Beli (PO)', 'PO-Baru', $priceOverrides, 'beli', $db);
             $poNumber = $this->nextNumber('purchase_orders', 'po_number', 'PO', 1001);
             $firstId = 0;
             foreach ($lines as $line) {
@@ -299,30 +291,60 @@ class PurchaseOrders extends BaseController
 
         $userRole = session()->get('user_role');
         $canceller = session()->get('user_name') ?: 'User';
-        $label = $userRole === 'manajemen' ? 'Ditolak' : 'Dibatalkan';
+
+        $db = \Config\Database::connect();
+        $poRows = $db->table('purchase_orders po')
+            ->select('po.id, po.product_id, po.qty, p.code AS product_code')
+            ->join('products p', 'p.id = po.product_id', 'left')
+            ->where('po.po_number', $po['po_number'])
+            ->orderBy('po.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $receivedByRow = [];
+        $totalReceived = 0;
+        foreach ($poRows as $r) {
+            $rec = (int) ($db->query('SELECT COALESCE(SUM(qty_received), 0) AS total FROM goods_receipts WHERE purchase_order_id = ?', [(int) $r['id']])->getRowArray()['total']);
+            $receivedByRow[(int) $r['id']] = $rec;
+            $totalReceived += $rec;
+        }
+
+        $isPartialClose = $totalReceived > 0;
+        $label = $isPartialClose ? 'Sisa PO Dibatalkan' : ($userRole === 'manajemen' ? 'Ditolak' : 'Dibatalkan');
         $cancelNote = "[{$label} • " . date('d/m/Y H:i') . "] {$reason} (oleh {$canceller})";
         $existingNotes = $po['notes'] ? trim($po['notes']) : '';
         $updatedNotes = $existingNotes !== '' ? $existingNotes . "\n" . $cancelNote : $cancelNote;
 
-        $db = \Config\Database::connect();
         $db->transBegin();
         try {
-            $db->table('purchase_orders')
-                ->where('po_number', $po['po_number'])
-                ->where('status <>', 'cancelled')
-                ->update([
-                    'status' => 'cancelled',
-                    'notes' => $updatedNotes,
-                    'updated_at' => date('Y-m-d H:i:s'),
-                ]);
+            if ($isPartialClose) {
+                $remainingId = $this->closeRemainingPo($po['po_number'], $reason, 'Sisa PO Dibatalkan');
+                if ($remainingId && str_contains($redirectTarget, '/purchase-orders/show/')) {
+                    $redirectTarget = '/purchase-orders/show/' . $remainingId;
+                }
+            } else {
+                $db->table('purchase_orders')
+                    ->where('po_number', $po['po_number'])
+                    ->where('status <>', 'cancelled')
+                    ->update([
+                        'status' => 'cancelled',
+                        'notes' => $updatedNotes,
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+            }
             $db->transCommit();
         } catch (\Throwable $e) {
             $db->transRollback();
             return redirect()->to($redirectTarget)->with('error', 'Gagal membatalkan/menolak Pesanan Beli.');
         }
-        $successMsg = $userRole === 'manajemen' 
-            ? 'Pesanan Beli berhasil ditolak beserta alasan penolakannya.' 
-            : 'Pesanan Beli berhasil dibatalkan beserta alasannya.';
+
+        if ($isPartialClose) {
+            $successMsg = 'Sisa Pesanan Beli yang belum diterima berhasil dibatalkan. PO kini berstatus Diterima sesuai jumlah barang yang sudah masuk.';
+        } else {
+            $successMsg = $userRole === 'manajemen'
+                ? 'Pesanan Beli berhasil ditolak beserta alasan penolakannya.'
+                : 'Pesanan Beli berhasil dibatalkan beserta alasannya.';
+        }
         return redirect()->to($redirectTarget)->with('success', $successMsg);
     }
 }

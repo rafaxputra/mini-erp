@@ -139,6 +139,55 @@ abstract class BaseController extends Controller
         }
         $this->logActivity('Otorisasi Harga', 'Ubah Harga', $docNumber, $docType . ': ' . implode('; ', $priceOverrides));
     }
+    protected function assertManagerPriceAuth(string $docType, ?string $refCode, array $priceOverrides, string $priceKind, $db = null): void
+    {
+        if (empty($priceOverrides)) {
+            return;
+        }
+        $authCode = trim((string) $this->request->getPost('manager_auth_code'));
+        if ($authCode === '') {
+            if ($db) $db->transRollback();
+            $this->logActivity('Otorisasi Harga', 'Otorisasi Gagal', $refCode, $docType . ': kode otorisasi Manajer kosong (' . implode('; ', $priceOverrides) . ')');
+            throw new \RuntimeException('Karena harga ' . $priceKind . ' berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
+        }
+        if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
+            if ($db) $db->transRollback();
+            $this->logActivity('Otorisasi Harga', 'Otorisasi Gagal', $refCode, $docType . ': kode otorisasi Manajer salah/kedaluwarsa (' . implode('; ', $priceOverrides) . ')');
+            throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
+        }
+    }
+    protected function closeRemainingPo(string $poNumber, string $reason, string $label = 'Sisa PO Dibatalkan'): ?int
+    {
+        $db = \Config\Database::connect();
+        $poRows = $db->table('purchase_orders')->select('id, qty, notes')->where('po_number', $poNumber)->orderBy('id', 'ASC')->get()->getResultArray();
+        if (empty($poRows)) {
+            return null;
+        }
+        $actor = (string) (session()->get('user_name') ?: 'User');
+        $noteLine = "[{$label} • " . date('d/m/Y H:i') . "] {$reason} (oleh {$actor})";
+        $existingNotes = trim((string) ($poRows[0]['notes'] ?? ''));
+        $updatedNotes = $existingNotes !== '' ? $existingNotes . "\n" . $noteLine : $noteLine;
+
+        $remainingId = null;
+        foreach ($poRows as $r) {
+            $rowId = (int) $r['id'];
+            $rec = (int) ($db->query('SELECT COALESCE(SUM(qty_received), 0) AS total FROM goods_receipts WHERE purchase_order_id = ?', [$rowId])->getRowArray()['total']);
+            if ($rec > 0) {
+                if ($remainingId === null) {
+                    $remainingId = $rowId;
+                }
+                $db->table('purchase_orders')->where('id', $rowId)->update([
+                    'qty' => min((int) $r['qty'], $rec),
+                    'status' => 'received',
+                    'notes' => $updatedNotes,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $db->table('purchase_orders')->where('id', $rowId)->delete();
+            }
+        }
+        return $remainingId;
+    }
     protected function logActivity(string $module, string $action, ?string $refCode, string $description, ?int $userId = null, ?string $userName = null, ?string $userRole = null): void
     {
         try {

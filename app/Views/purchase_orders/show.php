@@ -60,7 +60,7 @@ $stepsColor = $poStatus === 'cancelled' ? 'steps-red' : 'steps-green';
         <?php if (($po['status'] === 'draft' || $po['status'] === 'approved') && session()->get('user_role') === 'purchasing'): ?>
           <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalCancelPO">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
-            Batalkan Pesanan
+            <?= ! empty($receipts) ? 'Batalkan Sisa Pesanan' : 'Batalkan Pesanan' ?>
           </button>
         <?php endif; ?>
       </div>
@@ -284,14 +284,20 @@ $stepsColor = $poStatus === 'cancelled' ? 'steps-red' : 'steps-green';
         <div class="modal-header">
           <h5 class="modal-title text-danger">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon me-1 text-danger" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M5 19h14a2 2 0 0 0 1.84 -2.75l-7.1 -12.25a2 2 0 0 0 -3.5 0l-7.1 12.25a2 2 0 0 0 1.75 2.75"/></svg>
-            <?= session()->get('user_role') === 'manajemen' ? 'Konfirmasi Penolakan Pesanan Beli' : 'Konfirmasi Pembatalan Pesanan' ?>
+            <?= session()->get('user_role') === 'manajemen' ? 'Konfirmasi Penolakan Pesanan Beli' : (! empty($receipts) ? 'Konfirmasi Pembatalan Sisa Pesanan' : 'Konfirmasi Pembatalan Pesanan') ?>
           </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <p class="text-secondary mb-3">
-            Apakah Anda yakin ingin <?= session()->get('user_role') === 'manajemen' ? 'menolak pengajuan' : 'membatalkan' ?> pesanan beli <strong><?= esc($po['po_number']) ?></strong>? Tindakan ini akan menghentikan proses pengadaan dan tidak dapat diubah kembali.
-          </p>
+          <?php if (! empty($receipts) && session()->get('user_role') === 'purchasing'): ?>
+            <div class="alert alert-info mb-3 small">
+              Sebagian barang dari PO <strong><?= esc($po['po_number']) ?></strong> sudah diterima di gudang. Pembatalan ini hanya menutup sisa barang/kuantitas yang belum datang, dan status PO akan berubah menjadi <strong>Diterima</strong> sesuai jumlah yang sudah masuk.
+            </div>
+          <?php else: ?>
+            <p class="text-secondary mb-3">
+              Apakah Anda yakin ingin <?= session()->get('user_role') === 'manajemen' ? 'menolak pengajuan' : 'membatalkan' ?> pesanan beli <strong><?= esc($po['po_number']) ?></strong>? Tindakan ini akan menghentikan proses pengadaan dan tidak dapat diubah kembali.
+            </p>
+          <?php endif; ?>
           <div class="mb-3">
             <label class="form-label required">Alasan <?= session()->get('user_role') === 'manajemen' ? 'Penolakan' : 'Pembatalan' ?></label>
             <textarea name="cancel_reason" class="form-control" rows="3" placeholder="<?= session()->get('user_role') === 'manajemen' ? 'Sebutkan alasan penolakan (misal: Anggaran operasional dialihkan, harga vendor kemahalan, dsb.)' : 'Sebutkan alasan pembatalan (misal: Supplier kehabisan stok barang, harga tidak sesuai, dsb.)' ?>" required></textarea>
@@ -302,7 +308,7 @@ $stepsColor = $poStatus === 'cancelled' ? 'steps-red' : 'steps-green';
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Kembali</button>
           <button type="submit" class="btn btn-danger">
             <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
-            <?= session()->get('user_role') === 'manajemen' ? 'Ya, Tolak Pengajuan PO' : 'Ya, Batalkan Pesanan' ?>
+            <?= session()->get('user_role') === 'manajemen' ? 'Ya, Tolak Pengajuan PO' : (! empty($receipts) ? 'Ya, Batalkan Sisa PO' : 'Ya, Batalkan Pesanan') ?>
           </button>
         </div>
       </form>

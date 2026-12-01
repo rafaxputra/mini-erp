@@ -103,7 +103,7 @@ $activeModule = (string) ($module ?? '');
             $actBadge = match ($act) {
               'Tambah', 'Setujui', 'Selesaikan', 'Terima' => 'bg-success-lt',
               'Ubah', 'Ubah Harga', 'Revisi' => 'bg-warning-lt',
-              'Hapus', 'Tolak', 'Batalkan' => 'bg-danger-lt',
+              'Hapus', 'Tolak', 'Batalkan', 'Login Gagal', 'Otorisasi Gagal' => 'bg-danger-lt',
               'Login', 'Logout' => 'bg-azure-lt',
               default => 'bg-secondary-lt',
             };

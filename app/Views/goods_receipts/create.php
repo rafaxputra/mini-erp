@@ -158,6 +158,16 @@
           </tbody>
         </table>
       </div>
+      <div class="card-footer bg-light-subtle border-top p-3">
+        <label class="form-check m-0">
+          <input class="form-check-input" type="checkbox" name="close_remaining_po" value="1" id="closeRemainingPoCheck">
+          <span class="form-check-label fw-semibold text-dark">Batalkan sisa barang yang belum datang</span>
+        </label>
+        <div class="form-text text-secondary ms-4">Centang jika pemasok tidak mengirim sisa pesanan lagi, sehingga PO langsung dianggap selesai.</div>
+        <div id="closeReasonBox" class="mt-2 ms-4" style="display: none;">
+          <input type="text" name="close_reason" id="closeReasonInput" class="form-control form-control-sm" maxlength="255" placeholder="Alasan pembatalan sisa barang (contoh: Stok pemasok habis)">
+        </div>
+      </div>
     </div>
 
     <div class="d-flex align-items-center gap-2">
@@ -186,6 +196,15 @@ function clearAllReceived() {
     if (!inp.readOnly) {
       inp.value = 0;
     }
+  });
+}
+const closePoCheck = document.getElementById('closeRemainingPoCheck');
+const closeReasonBox = document.getElementById('closeReasonBox');
+const closeReasonInput = document.getElementById('closeReasonInput');
+if (closePoCheck && closeReasonBox && closeReasonInput) {
+  closePoCheck.addEventListener('change', function () {
+    closeReasonBox.style.display = this.checked ? 'block' : 'none';
+    closeReasonInput.required = this.checked;
   });
 }
 </script>

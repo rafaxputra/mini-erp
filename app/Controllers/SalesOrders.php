@@ -154,15 +154,7 @@ class SalesOrders extends BaseController
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
-            if (! empty($priceOverrides)) {
-                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
-                if ($authCode === '') {
-                    throw new \RuntimeException('Karena harga jual berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
-                }
-                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
-                }
-            }
+            $this->assertManagerPriceAuth('Pesanan Jual (SO)', 'SO-Baru', $priceOverrides, 'jual', $db);
             $soNumber = $this->nextNumber('sales_orders', 'so_number', 'SO', 1002);
             $firstId = 0;
             $hasShortage = false;
@@ -490,15 +482,7 @@ class SalesOrders extends BaseController
             if (empty($lines)) {
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
-            if (! empty($priceOverrides)) {
-                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
-                if ($authCode === '') {
-                    throw new \RuntimeException('Karena harga jual berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
-                }
-                if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
-                }
-            }
+            $this->assertManagerPriceAuth('Revisi Pesanan Jual (SO)', $so['so_number'], $priceOverrides, 'jual', $db);
 
             // 3. Hapus baris lama (bersihkan dulu baris DO yang sudah dibatalkan agar tidak terhalang FK) dan simpan baris baru
             if (! empty($oldRowIds)) {

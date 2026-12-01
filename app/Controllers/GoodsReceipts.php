@@ -170,9 +170,17 @@ class GoodsReceipts extends BaseController
                 }
                 $lines[] = ['purchase_order_id' => (int) $poRowId, 'product_id' => (int) $poRow['product_id'], 'qty_received' => $qty];
             }
-            if (empty($lines)) {
+            $closeRemaining = $this->request->getPost('close_remaining_po') === '1';
+            $closeReason = trim((string) $this->request->getPost('close_reason'));
+            $alreadyReceivedTotal = (int) ($db->query(
+                'SELECT COALESCE(SUM(gr.qty_received), 0) AS total FROM goods_receipts gr JOIN purchase_orders po ON po.id = gr.purchase_order_id WHERE po.po_number = ?',
+                [$po['po_number']]
+            )->getRowArray()['total'] ?? 0);
+
+            if (empty($lines) && ! ($closeRemaining && $alreadyReceivedTotal > 0)) {
                 throw new \RuntimeException('Isi minimal satu jumlah terima yang lebih dari nol.');
             }
+            if (! empty($lines)) {
             $grNumber = $this->nextNumber('goods_receipts', 'gr_number', 'GR', 1003);
             $stock = new StockService();
             foreach ($lines as $line) {
@@ -204,17 +212,32 @@ class GoodsReceipts extends BaseController
                     }
                 }
             }
-            $poRows = $db->table('purchase_orders')->select('id, qty')->where('po_number', $po['po_number'])->get()->getResultArray();
-            $full = true;
-            foreach ($poRows as $row) {
-                $received = (int) ($db->query('SELECT COALESCE(SUM(qty_received), 0) AS total FROM goods_receipts WHERE purchase_order_id = ?', [(int) $row['id']])->getRowArray()['total']);
-                if ($received < (int) $row['qty']) { $full = false; break; }
             }
-            if ($full) {
-                $db->table('purchase_orders')->where('po_number', $po['po_number'])->update(['status' => 'received', 'updated_at' => date('Y-m-d H:i:s')]);
+            if ($closeRemaining) {
+                if ($closeReason === '') {
+                    $closeReason = 'Sisa barang tidak dikirim / ditutup oleh Gudang.';
+                }
+                $this->closeRemainingPo($po['po_number'], $closeReason, 'Sisa PO Ditutup Gudang');
+            } else {
+                $poRows = $db->table('purchase_orders')->select('id, qty')->where('po_number', $po['po_number'])->get()->getResultArray();
+                $full = true;
+                foreach ($poRows as $row) {
+                    $received = (int) ($db->query('SELECT COALESCE(SUM(qty_received), 0) AS total FROM goods_receipts WHERE purchase_order_id = ?', [(int) $row['id']])->getRowArray()['total']);
+                    if ($received < (int) $row['qty']) { $full = false; break; }
+                }
+                if ($full) {
+                    $db->table('purchase_orders')->where('po_number', $po['po_number'])->update(['status' => 'received', 'updated_at' => date('Y-m-d H:i:s')]);
+                }
             }
             $db->transCommit();
-            return redirect()->to('/goods-receipts')->with('success', 'Barang Masuk berhasil disimpan. Stok bertambah sesuai jumlah yang diterima.');
+            if ($closeRemaining && empty($lines)) {
+                $msg = 'Sisa PO ' . $po['po_number'] . ' berhasil ditutup dan status PO diperbarui menjadi Diterima.';
+            } elseif ($closeRemaining) {
+                $msg = 'Barang Masuk berhasil disimpan dan sisa PO yang tidak dikirim telah ditutup.';
+            } else {
+                $msg = 'Barang Masuk berhasil disimpan. Stok bertambah sesuai jumlah yang diterima.';
+            }
+            return redirect()->to('/goods-receipts')->with('success', $msg);
         } catch (\Throwable $e) {
             $db->transRollback();
             return redirect()->back()->withInput()->with('error', $e->getMessage());
