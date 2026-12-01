@@ -49,7 +49,7 @@ $filterActive = ($q ?? '') !== '' || ($warehouseId ?? 0) !== 0 || ($start_date ?
   </ul>
 </div>
 
-<div class="card mb-3 border-0 shadow-sm">
+<div class="card mb-3 erp-filter-toolbar">
   <div class="card-body p-3">
     <form action="/deliveries" method="get">
       <input type="hidden" name="status" value="<?= esc($curStatus) ?>">

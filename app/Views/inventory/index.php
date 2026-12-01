@@ -3,7 +3,7 @@
 
 <?php $filterActive = $q !== '' || ! empty($warehouseId) || ! empty($categoryId) || $stockStatus !== ''; ?>
 
-<div class="card mb-3 border-0 shadow-sm">
+<div class="card mb-3 erp-filter-toolbar">
   <div class="card-body p-3">
     <form action="/inventory" method="get">
       <div class="row g-2 align-items-end">

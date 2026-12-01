@@ -1036,6 +1036,63 @@ class Dashboard extends BaseController
                 'rows' => $dataRows,
                 'totalColumns' => $isGudang ? [4 => 'int'] : [4 => 'int', 7 => 'currency'],
             ]);
+
+            $movRows = $this->getStockMovementsForReport($db, $startDate, $endDate);
+            $movDataRows = [];
+            $sumIn = 0;
+            $sumOut = 0;
+            foreach ($movRows as $i => $m) {
+                $isIn = $m['movement_type'] === 'IN' || ($m['movement_type'] !== 'OUT' && (int) $m['qty_after'] >= (int) $m['qty_before']);
+                $isOut = $m['movement_type'] === 'OUT' || ($m['movement_type'] !== 'IN' && (int) $m['qty_after'] < (int) $m['qty_before']);
+                $inQty = $isIn ? (int) $m['qty'] : 0;
+                $outQty = $isOut ? (int) $m['qty'] : 0;
+                $sumIn += $inQty;
+                $sumOut += $outQty;
+                $refLabel = ! empty($m['ref_so_number']) ? $m['ref_so_number'] : (! empty($m['ref_gr_number']) ? $m['ref_gr_number'] : (reference_label((string) $m['reference_type']) . ' #' . (int) $m['reference_id']));
+                $movDataRows[] = [
+                    $i + 1,
+                    date('d/m/Y H:i', strtotime($m['created_at'])),
+                    $m['code'],
+                    $m['product_name'],
+                    $m['warehouse_name'] ?? '-',
+                    $refLabel,
+                    (int) $m['qty_before'],
+                    $inQty,
+                    $outQty,
+                    (int) $m['qty_after'],
+                    $m['notes'] ?: '-',
+                    $m['user_name'] ?? '-',
+                ];
+            }
+
+            $exporter->addSheet([
+                'name' => 'Mutasi Stok',
+                'title' => 'PT NUSANTARA DISTRIBUSI — RIWAYAT MUTASI STOK',
+                'subtitle' => 'Histori Penambahan (IN) dan Pengurangan (OUT) Stok Periode ' . $period['label'],
+                'metaLine' => $metaLine,
+                'showGridLines' => false,
+                'kpis' => [
+                    ['label' => 'TOTAL MUTASI', 'value' => count($movRows), 'type' => 'int'],
+                    ['label' => 'TOTAL MASUK (IN)', 'value' => $sumIn, 'type' => 'int'],
+                    ['label' => 'TOTAL KELUAR (OUT)', 'value' => $sumOut, 'type' => 'int'],
+                ],
+                'columns' => [
+                    ['label' => 'No', 'width' => 6, 'type' => 'center'],
+                    ['label' => 'Waktu', 'width' => 16, 'type' => 'center'],
+                    ['label' => 'Kode', 'width' => 13, 'type' => 'center'],
+                    ['label' => 'Nama Produk', 'width' => 30, 'type' => 'text'],
+                    ['label' => 'Gudang', 'width' => 20, 'type' => 'text'],
+                    ['label' => 'Referensi', 'width' => 20, 'type' => 'center'],
+                    ['label' => 'Stok Awal', 'width' => 12, 'type' => 'int'],
+                    ['label' => 'Masuk (IN)', 'width' => 12, 'type' => 'int'],
+                    ['label' => 'Keluar (OUT)', 'width' => 13, 'type' => 'int'],
+                    ['label' => 'Stok Akhir', 'width' => 12, 'type' => 'int'],
+                    ['label' => 'Catatan', 'width' => 28, 'type' => 'text'],
+                    ['label' => 'Oleh', 'width' => 18, 'type' => 'text'],
+                ],
+                'rows' => $movDataRows,
+                'totalColumns' => [7 => 'int', 8 => 'int'],
+            ]);
         }
 
         $xlsx = $exporter->buildBinary();
@@ -1058,10 +1115,10 @@ class Dashboard extends BaseController
         $end = $period['endDate'];
 
         $allowedSections = match ($role) {
-            'manajemen'          => ['summary', 'sales', 'purchase', 'stock', 'top_products', 'low_stock'],
+            'manajemen'          => ['summary', 'sales', 'purchase', 'stock', 'stock_movements', 'top_products', 'low_stock'],
             'sales'              => ['summary', 'sales', 'top_products', 'low_stock'],
-            'purchasing'         => ['summary', 'purchase', 'stock', 'low_stock'],
-            'gudang'             => ['summary', 'stock', 'low_stock'],
+            'purchasing'         => ['summary', 'purchase', 'stock', 'stock_movements', 'low_stock'],
+            'gudang'             => ['summary', 'stock', 'stock_movements', 'low_stock'],
             default              => ['summary', 'low_stock'],
         };
 
@@ -1085,8 +1142,9 @@ class Dashboard extends BaseController
             'summary'    => [],
             'salesRows'  => [],
             'poRows'     => [],
-            'stockRows'  => [],
-            'topRows'    => [],
+            'stockRows'    => [],
+            'movementRows' => [],
+            'topRows'      => [],
             'lowRows'    => [],
         ];
 
@@ -1143,6 +1201,10 @@ class Dashboard extends BaseController
                 ->getResultArray();
         }
 
+        if (in_array('stock_movements', $sections, true)) {
+            $data['movementRows'] = $this->getStockMovementsForReport($db, $start, $end);
+        }
+
         if (in_array('top_products', $sections, true)) {
             $data['topRows'] = $db->query("SELECT p.code, p.name, p.unit, COALESCE(SUM(so.qty), 0) AS total_qty, COALESCE(SUM(so.qty * so.unit_price), 0) AS total_sales FROM sales_orders so JOIN products p ON p.id = so.product_id WHERE so.status IN ('confirmed', 'delivered') AND so.order_date BETWEEN ? AND ? GROUP BY p.id, p.code, p.name, p.unit ORDER BY total_qty DESC LIMIT 10", [$start, $end])->getResultArray();
         }
@@ -1152,6 +1214,23 @@ class Dashboard extends BaseController
         }
 
         return view('dashboard/export_pdf', $data);
+    }
+
+    private function getStockMovementsForReport($db, string $start, string $end): array
+    {
+        return $db->table('stock_movements sm')
+            ->select('sm.*, p.code, p.name AS product_name, p.unit, w.name AS warehouse_name, u.name AS user_name, so.so_number AS ref_so_number, gr.gr_number AS ref_gr_number')
+            ->join('products p', 'p.id = sm.product_id')
+            ->join('warehouses w', 'w.id = sm.warehouse_id', 'left')
+            ->join('users u', 'u.id = sm.created_by', 'left')
+            ->join('sales_orders so', "so.id = sm.reference_id AND sm.reference_type = 'SALES_ORDER'", 'left', false)
+            ->join('goods_receipts gr', "gr.id = sm.reference_id AND sm.reference_type = 'PURCHASE_RECEIPT'", 'left', false)
+            ->where('sm.created_at >=', $start . ' 00:00:00')
+            ->where('sm.created_at <=', $end . ' 23:59:59')
+            ->orderBy('sm.created_at', 'DESC')
+            ->orderBy('sm.id', 'DESC')
+            ->get()
+            ->getResultArray();
     }
 
     private function getWarehouseStockSummary($db): array

@@ -496,6 +496,65 @@
       </div>
     <?php endif; ?>
 
+    <?php if (in_array('stock_movements', $sections, true)): ?>
+      <div class="section">
+        <h2 class="section-title">Riwayat Penambahan &amp; Pengurangan Stok (Mutasi IN / OUT)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 28px;" class="text-center">No</th>
+              <th style="width: 88px;">Waktu</th>
+              <th>Produk</th>
+              <th style="width: 105px;">Gudang</th>
+              <th style="width: 110px;">Referensi</th>
+              <th style="width: 55px;" class="text-end">Awal</th>
+              <th style="width: 58px;" class="text-end">Masuk</th>
+              <th style="width: 58px;" class="text-end">Keluar</th>
+              <th style="width: 55px;" class="text-end">Akhir</th>
+              <th style="width: 90px;">Oleh</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php $sumIn = 0; $sumOut = 0; ?>
+            <?php if (empty($movementRows)): ?>
+              <tr><td colspan="10" class="text-center text-muted">Tidak ada mutasi stok pada periode ini.</td></tr>
+            <?php else: foreach ($movementRows as $i => $m):
+              $isIn = $m['movement_type'] === 'IN' || ($m['movement_type'] !== 'OUT' && (int) $m['qty_after'] >= (int) $m['qty_before']);
+              $isOut = $m['movement_type'] === 'OUT' || ($m['movement_type'] !== 'IN' && (int) $m['qty_after'] < (int) $m['qty_before']);
+              $inQty = $isIn ? (int) $m['qty'] : 0;
+              $outQty = $isOut ? (int) $m['qty'] : 0;
+              $sumIn += $inQty;
+              $sumOut += $outQty;
+              $refLabel = ! empty($m['ref_so_number']) ? $m['ref_so_number'] : (! empty($m['ref_gr_number']) ? $m['ref_gr_number'] : (reference_label((string) $m['reference_type']) . ' #' . (int) $m['reference_id']));
+            ?>
+              <tr>
+                <td class="text-center"><?= $i + 1 ?></td>
+                <td class="mono"><?= date('d/m/Y H:i', strtotime($m['created_at'])) ?></td>
+                <td><strong><?= esc($m['product_name']) ?></strong> <span class="mono">(<?= esc($m['code']) ?>)</span></td>
+                <td><?= esc($m['warehouse_name'] ?? '-') ?></td>
+                <td class="mono"><?= esc($refLabel) ?></td>
+                <td class="text-end mono"><?= number_format((int) $m['qty_before']) ?></td>
+                <td class="text-end mono"><?= $inQty > 0 ? '+' . number_format($inQty) : '0' ?></td>
+                <td class="text-end mono"><?= $outQty > 0 ? '-' . number_format($outQty) : '0' ?></td>
+                <td class="text-end mono"><strong><?= number_format((int) $m['qty_after']) ?></strong></td>
+                <td><?= esc($m['user_name'] ?? '-') ?></td>
+              </tr>
+            <?php endforeach; endif; ?>
+          </tbody>
+          <?php if (! empty($movementRows)): ?>
+          <tfoot>
+            <tr>
+              <td colspan="6" class="text-end">TOTAL MUTASI PERIODE</td>
+              <td class="text-end mono">+<?= number_format($sumIn) ?></td>
+              <td class="text-end mono">-<?= number_format($sumOut) ?></td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+          <?php endif; ?>
+        </table>
+      </div>
+    <?php endif; ?>
+
     <?php if (in_array('low_stock', $sections, true)): ?>
       <div class="section">
         <h2 class="section-title">Peringatan Stok Menipis / Habis</h2>

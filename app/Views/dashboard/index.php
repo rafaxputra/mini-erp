@@ -33,15 +33,39 @@ $renderDelta = static function (?float $delta): string {
     return '<span class="kpi-delta is-neutral">0,0%</span>';
 };
 
+$renderSparkline = static function (array $values, string $color = '#1d4ed8'): string {
+    $nums = array_values(array_map('floatval', $values));
+    if (count($nums) < 2) {
+        return '';
+    }
+    $max = max($nums);
+    $min = min($nums);
+    $range = ($max - $min) > 0 ? ($max - $min) : 1.0;
+    $w = 84;
+    $h = 24;
+    $pts = [];
+    $cnt = count($nums);
+    foreach ($nums as $i => $v) {
+        $x = round(($i / ($cnt - 1)) * $w, 1);
+        $y = round($h - (($v - $min) / $range) * ($h - 4) - 2, 1);
+        $pts[] = $x . ',' . $y;
+    }
+    $poly = implode(' ', $pts);
+    return '<svg width="' . $w . '" height="' . $h . '" viewBox="0 0 ' . $w . ' ' . $h . '" fill="none" class="flex-shrink-0" aria-hidden="true">'
+        . '<polyline points="' . $poly . '" stroke="' . $color . '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />'
+        . '</svg>';
+};
+
 $roleMeta = match ($userRole) {
     'gudang' => [
         'pretitle' => 'Operasional Gudang',
         'title' => 'Ringkasan Gudang & Pengiriman',
         'subtitle' => 'Pantau barang masuk dari pemasok, antrean pengiriman ke pelanggan, dan sisa stok di gudang.',
         'pdfOptions' => [
-            'summary'   => ['label' => 'Ringkasan Operasional Gudang', 'checked' => true],
-            'stock'     => ['label' => 'Daftar Stok Fisik Produk (Tanpa Harga)', 'checked' => true],
-            'low_stock' => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
+            'summary'         => ['label' => 'Ringkasan Operasional Gudang', 'checked' => true],
+            'stock'           => ['label' => 'Daftar Stok Fisik Produk (Tanpa Harga)', 'checked' => true],
+            'stock_movements' => ['label' => 'Riwayat Penambahan & Pengurangan Stok (IN/OUT)', 'checked' => true],
+            'low_stock'       => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
         ],
     ],
     'sales' => [
@@ -60,10 +84,11 @@ $roleMeta = match ($userRole) {
         'title' => 'Ringkasan Pembelian & Restok',
         'subtitle' => 'Pantau permintaan restok, status persetujuan pesanan beli, dan daftar pemasok utama.',
         'pdfOptions' => [
-            'summary'   => ['label' => 'Ringkasan Pembelian', 'checked' => true],
-            'purchase'  => ['label' => 'Rincian Pesanan Pembelian (PO)', 'checked' => true],
-            'stock'     => ['label' => 'Daftar Stok Produk & Nilai Persediaan', 'checked' => false],
-            'low_stock' => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
+            'summary'         => ['label' => 'Ringkasan Pembelian', 'checked' => true],
+            'purchase'        => ['label' => 'Rincian Pesanan Pembelian (PO)', 'checked' => true],
+            'stock'           => ['label' => 'Daftar Stok Produk & Nilai Persediaan', 'checked' => false],
+            'stock_movements' => ['label' => 'Riwayat Penambahan & Pengurangan Stok (IN/OUT)', 'checked' => false],
+            'low_stock'       => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
         ],
     ],
     'manajemen' => [
@@ -71,12 +96,13 @@ $roleMeta = match ($userRole) {
         'title' => 'Ringkasan Usaha',
         'subtitle' => 'Pantau perbandingan penjualan dan pembelian, stok per gudang, serta pesanan beli yang menunggu persetujuan.',
         'pdfOptions' => [
-            'summary'      => ['label' => 'Ringkasan Utama Usaha', 'checked' => true],
-            'sales'        => ['label' => 'Rincian Pesanan Penjualan (SO)', 'checked' => true],
-            'purchase'     => ['label' => 'Rincian Pesanan Pembelian (PO)', 'checked' => true],
-            'top_products' => ['label' => 'Produk Terlaris Periode Ini', 'checked' => true],
-            'stock'        => ['label' => 'Daftar Stok Produk & Nilai Barang', 'checked' => false],
-            'low_stock'    => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
+            'summary'         => ['label' => 'Ringkasan Utama Usaha', 'checked' => true],
+            'sales'           => ['label' => 'Rincian Pesanan Penjualan (SO)', 'checked' => true],
+            'purchase'        => ['label' => 'Rincian Pesanan Pembelian (PO)', 'checked' => true],
+            'top_products'    => ['label' => 'Produk Terlaris Periode Ini', 'checked' => true],
+            'stock'           => ['label' => 'Daftar Stok Produk & Nilai Barang', 'checked' => false],
+            'stock_movements' => ['label' => 'Riwayat Penambahan & Pengurangan Stok (IN/OUT)', 'checked' => true],
+            'low_stock'       => ['label' => 'Peringatan Stok Menipis / Habis', 'checked' => true],
         ],
     ],
     default => [
@@ -151,7 +177,7 @@ $roleMeta = match ($userRole) {
   </div>
 
   <!-- Segmented Period Filter Bar (Auto-Submit) -->
-  <form action="/dashboard" method="get" id="dashboardPeriodForm" class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white border rounded-3 px-3 py-2 shadow-sm">
+  <form action="/dashboard" method="get" id="dashboardPeriodForm" class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-white border rounded-3 px-3 py-2">
     <input type="hidden" name="period_type" id="periodTypeInput" value="<?= esc($pType) ?>">
     <div class="d-flex flex-wrap align-items-center gap-2">
       <span class="text-secondary small fw-semibold me-1">Periode:</span>
@@ -195,7 +221,10 @@ $roleMeta = match ($userRole) {
         <div class="subheader">Barang Masuk (GR)</div>
         <span class="avatar avatar-sm bg-primary-lt text-primary"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3v12"/><path d="M8 11l4 4l4 -4"/><path d="M8 5h-4a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2 -2v-10a2 2 0 0 0 -2 -2h-4"/></svg></span>
       </div>
-      <div class="kpi-value mb-2"><?= number_format((float) ($grQtyThisMonth ?? 0), 0, ',', '.') ?> <span class="fs-5 text-secondary fw-normal">unit</span></div>
+      <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+        <div class="kpi-value mb-0"><?= number_format((float) ($grQtyThisMonth ?? 0), 0, ',', '.') ?> <span class="fs-5 text-secondary fw-normal">unit</span></div>
+        <?= $renderSparkline($chartData['primary'] ?? [], '#1d4ed8') ?>
+      </div>
       <div class="d-flex align-items-center justify-content-between gap-2">
         <span class="text-secondary small"><?= esc($grThisMonth ?? 0) ?> penerimaan</span>
         <?= $renderDelta($deltaGrQty ?? null) ?>
@@ -208,7 +237,10 @@ $roleMeta = match ($userRole) {
         <div class="subheader">Barang Keluar (DO)</div>
         <span class="avatar avatar-sm bg-green-lt text-green"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6h-8m0 -5h5l3 5"/></svg></span>
       </div>
-      <div class="kpi-value mb-2"><?= number_format((float) ($doQtyThisMonth ?? 0), 0, ',', '.') ?> <span class="fs-5 text-secondary fw-normal">unit</span></div>
+      <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+        <div class="kpi-value mb-0"><?= number_format((float) ($doQtyThisMonth ?? 0), 0, ',', '.') ?> <span class="fs-5 text-secondary fw-normal">unit</span></div>
+        <?= $renderSparkline($chartData['secondary'] ?? [], '#16a34a') ?>
+      </div>
       <div class="d-flex align-items-center justify-content-between gap-2">
         <span class="text-secondary small"><?= esc($doThisMonth ?? 0) ?> kiriman</span>
         <?= $renderDelta($deltaDoQty ?? null) ?>
@@ -376,7 +408,10 @@ $roleMeta = match ($userRole) {
         <div class="subheader">Total Penjualan</div>
         <span class="avatar avatar-sm bg-green-lt text-green"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M16.7 8a3 3 0 0 0 -2.7 -2h-4a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6h-4a3 3 0 0 1 -2.7 -2"/><path d="M12 3v3m0 12v3"/></svg></span>
       </div>
-      <div class="kpi-value text-success mb-2">Rp <?= number_format((float) ($salesThisMonth ?? 0), 0, ',', '.') ?></div>
+      <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+        <div class="kpi-value text-success mb-0">Rp <?= number_format((float) ($salesThisMonth ?? 0), 0, ',', '.') ?></div>
+        <?= $renderSparkline($chartData['primary'] ?? [], '#16a34a') ?>
+      </div>
       <div class="d-flex align-items-center justify-content-between gap-2">
         <span class="text-secondary small"><?= esc($ordersThisMonth ?? 0) ?> pesanan</span>
         <?= $renderDelta($deltaSales ?? null) ?>
@@ -716,7 +751,10 @@ $roleMeta = match ($userRole) {
         <div class="subheader">Total Penjualan</div>
         <span class="avatar avatar-sm bg-green-lt text-green"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 17l6 -6l4 4l8 -8"/><path d="M14 7l7 0l0 7"/></svg></span>
       </div>
-      <div class="kpi-value text-success mb-2">Rp <?= number_format((float) ($totalSales ?? 0), 0, ',', '.') ?></div>
+      <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+        <div class="kpi-value text-success mb-0">Rp <?= number_format((float) ($totalSales ?? 0), 0, ',', '.') ?></div>
+        <?= $renderSparkline($chartData['primary'] ?? [], '#16a34a') ?>
+      </div>
       <div class="d-flex align-items-center justify-content-between gap-2">
         <span class="text-secondary small"><?= esc($soCount ?? 0) ?> pesanan SO</span>
         <?= $renderDelta($deltaSales ?? null) ?>
@@ -729,7 +767,10 @@ $roleMeta = match ($userRole) {
         <div class="subheader">Total Pembelian</div>
         <span class="avatar avatar-sm bg-azure-lt text-azure"><svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 19m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 17h-11v-14h-2"/><path d="M6 5l14 1l-1 7h-13"/></svg></span>
       </div>
-      <div class="kpi-value text-primary mb-2">Rp <?= number_format((float) ($totalPurchases ?? 0), 0, ',', '.') ?></div>
+      <div class="d-flex align-items-end justify-content-between gap-2 mb-2">
+        <div class="kpi-value text-primary mb-0">Rp <?= number_format((float) ($totalPurchases ?? 0), 0, ',', '.') ?></div>
+        <?= $renderSparkline($chartData['secondary'] ?? [], '#0284c7') ?>
+      </div>
       <div class="d-flex align-items-center justify-content-between gap-2">
         <span class="text-secondary small"><?= esc($poCount ?? 0) ?> pesanan PO</span>
         <?= $renderDelta($deltaPurchases ?? null) ?>
@@ -1118,6 +1159,9 @@ document.addEventListener('DOMContentLoaded', function () {
   const primaryData = <?= json_encode($chartData['primary'] ?? []) ?>;
   const secondaryData = <?= json_encode($chartData['secondary'] ?? []) ?>;
 
+  const apexTheme = { mode: 'light' };
+  const gridColor = '#e2e8f0';
+
   const fmtRp = (val) => 'Rp ' + Math.round(val).toLocaleString('id-ID');
   const fmtRpShort = (val) => {
     if (val >= 1000000000) return 'Rp ' + (val / 1000000000).toFixed(1).replace('.', ',') + ' M';
@@ -1134,7 +1178,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const whTotals = whData.map(w => Number(w.totalQty) || 0);
     const whItems = whData.map(w => Number(w.itemCount) || 0);
     new ApexCharts(adminWhEl, {
-      chart: { type: 'bar', height: 260, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+      chart: {
+        type: 'bar',
+        height: 260,
+        toolbar: { show: false },
+        fontFamily: 'Plus Jakarta Sans, sans-serif',
+        animations: { enabled: true, easing: 'easeout', speed: 450 }
+      },
       series: [
         { name: 'Total Stok (Unit)', data: whTotals }
       ],
@@ -1195,7 +1245,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const unitLabel = userRole === 'gudang' ? 'unit' : 'dokumen';
     new ApexCharts(mainEl, {
-      chart: { type: chartType, height: 280, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+      chart: {
+        type: chartType,
+        height: 280,
+        background: 'transparent',
+        toolbar: { show: false },
+        fontFamily: 'Plus Jakarta Sans, sans-serif',
+        animations: { enabled: true, easing: 'easeout', speed: 450, dynamicAnimation: { enabled: true, speed: 300 } }
+      },
+      theme: apexTheme,
       series: series,
       colors: colors,
       plotOptions: { bar: { borderRadius: 6, columnWidth: '55%' } },
@@ -1230,7 +1288,14 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
     new ApexCharts(el, {
-      chart: { type: 'donut', height: 285, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+      chart: {
+        type: 'donut',
+        height: 285,
+        background: 'transparent',
+        fontFamily: 'Plus Jakarta Sans, sans-serif',
+        animations: { enabled: true, easing: 'easeout', speed: 450 }
+      },
+      theme: apexTheme,
       labels: labelsArr,
       series: seriesArr,
       colors: colorsArr,
@@ -1291,7 +1356,15 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const chartH = Math.max(220, Math.min(280, labelsArr.length * 46 + 48));
     new ApexCharts(el, {
-      chart: { type: 'bar', height: chartH, toolbar: { show: false }, fontFamily: 'Plus Jakarta Sans, sans-serif' },
+      chart: {
+        type: 'bar',
+        height: chartH,
+        background: 'transparent',
+        toolbar: { show: false },
+        fontFamily: 'Plus Jakarta Sans, sans-serif',
+        animations: { enabled: true, easing: 'easeout', speed: 450 }
+      },
+      theme: apexTheme,
       series: [{ name: isCurrencyVal ? 'Nilai' : 'Jumlah', data: seriesArr }],
       colors: [colorHex],
       plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: '58%' } },

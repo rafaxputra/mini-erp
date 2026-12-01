@@ -13,10 +13,10 @@
 <link href="<?= base_url('css/app.css') ?>" rel="stylesheet">
 </head>
 <body>
+<?php $currentPath = uri_string(); ?>
 <?php if (session()->get('user_id')): ?>
 <?php $role = session()->get('user_role'); ?>
 <?php
-$currentPath = uri_string();
 $activeGroup = '';
 if (preg_match('#^(categories|units|products|suppliers|customers|warehouses)(/|$)#', $currentPath)) $activeGroup = 'master';
 elseif (preg_match('#^(purchase-orders|goods-receipts)(/|$)#', $currentPath)) $activeGroup = 'pembelian';
@@ -259,7 +259,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
               <span class="nav-link-title">Stok Produk</span>
             </a>
           </li>
-          <?php if (in_array($role, ['gudang', 'purchasing', 'manajemen'], true)): ?>
+          <?php if (in_array($role, ['gudang', 'purchasing', 'sales', 'manajemen'], true)): ?>
           <li class="nav-item">
             <a class="nav-link <?= $navActive('inventory/movements') ?>" href="/inventory/movements" title="Mutasi Stok">
               <span class="nav-link-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 8v4l3 3"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5"/></svg></span>
@@ -315,15 +315,15 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
     </div>
   </aside>
   <div class="page-wrapper">
-    <!-- Sticky Glass Top Utility Bar -->
-    <header class="erp-topbar d-print-none">
+    <!-- Docked Top Utility Bar -->
+    <header class="erp-topbar d-print-none mb-3">
       <div class="container-xl d-flex align-items-center justify-content-between gap-2 px-0">
         <div class="d-flex align-items-center gap-2">
           <button type="button" id="sidebarCollapseBtn" class="btn btn-sm btn-ghost-secondary d-none d-lg-inline-flex align-items-center justify-content-center" title="Ciutkan / Lebarkan Sidebar" style="width:34px;height:34px;padding:0;">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
           </button>
           <span class="d-none d-sm-inline-block text-secondary small fw-semibold">
-            <?= esc($roleLabel) ?> &middot; <span class="text-dark">PT Nusantara Distribusi</span>
+            <?= esc($roleLabel) ?> &middot; <span class="text-dark fw-bold">PT Nusantara Distribusi</span>
           </span>
         </div>
 
@@ -346,6 +346,7 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <span class="flex-grow-1 text-start d-none d-md-inline"><?= esc($cmdSearchShort) ?></span>
             <span class="flex-grow-1 text-start d-inline d-md-none">Cari...</span>
+            <kbd class="erp-kbd d-none d-md-inline">Ctrl K</kbd>
           </button>
 
           <div class="d-none d-sm-flex align-items-center gap-2 ps-3 border-start">
@@ -391,11 +392,13 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
 <?php else: ?>
 <div class="page page-center">
   <div class="container py-4">
+    <?php if (! str_starts_with($currentPath, 'auth')): ?>
     <div class="text-center mb-4">
       <img src="<?= base_url('img/logo.png') ?>" width="64" height="64" alt="PT Nusantara Distribusi">
       <div class="mt-2 h3 mb-0">PT Nusantara Distribusi</div>
       <div class="text-secondary">Mini ERP</div>
     </div>
+    <?php endif; ?>
     <?= $this->renderSection('content') ?>
   </div>
 </div>

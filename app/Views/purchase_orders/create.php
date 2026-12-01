@@ -173,14 +173,30 @@
     </div>
   </div>
 
-  <div class="d-flex align-items-center gap-2">
-    <button type="submit" class="btn btn-primary px-4">
-      <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 4h8l4 4v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg>
-      Simpan &amp; Buat Pesanan Beli
-    </button>
-    <a class="btn btn-outline-secondary" href="/purchase-orders">Batal</a>
+  <div class="erp-sticky-action-bar">
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-secondary small fw-semibold">Total Estimasi PO:</span>
+      <span class="fw-bold fs-3 text-primary tabular-nums" id="stickyTotalAmount"><?= $initSubtotal > 0 ? 'Rp ' . number_format($initSubtotal, 0, ',', '.') : 'Rp 0' ?></span>
+    </div>
+    <div class="d-flex align-items-center gap-2 ms-auto">
+      <a class="btn btn-outline-secondary" href="/purchase-orders">Batal</a>
+      <button type="submit" class="btn btn-primary px-4">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M6 4h8l4 4v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg>
+        Simpan &amp; Buat Pesanan Beli
+      </button>
+    </div>
   </div>
 </form>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const src = document.getElementById('totalAmount');
+  const dst = document.getElementById('stickyTotalAmount');
+  if (src && dst && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(function () { dst.textContent = src.textContent; }).observe(src, { childList: true, characterData: true, subtree: true });
+  }
+});
+</script>
 
 <?= $this->endSection() ?>
 

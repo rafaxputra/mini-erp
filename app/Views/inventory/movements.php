@@ -3,7 +3,7 @@
 
 <?php $filterActive = ($q ?? '') !== '' || (int) ($product_id ?? 0) !== 0 || (int) ($warehouse_id ?? 0) !== 0 || ! empty($movement_type) || ! empty($start_date) || ! empty($end_date); ?>
 
-<div class="card mb-3 border-0 shadow-sm">
+<div class="card mb-3 erp-filter-toolbar">
   <div class="card-body p-3">
     <form action="/inventory/movements" method="get">
       <div class="row g-2 align-items-end">

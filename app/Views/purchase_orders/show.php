@@ -14,16 +14,20 @@ $poOrder = ['draft' => 0, 'approved' => 1, 'received' => 2];
 $curIdx = $poOrder[$poStatus] ?? 0;
 $stepsColor = $poStatus === 'cancelled' ? 'steps-red' : 'steps-green';
 ?>
-<ul class="steps <?= $stepsColor ?> steps-counter my-3">
-  <?php if ($poStatus === 'cancelled'): ?>
-    <li class="step-item">Draf Pengajuan</li>
-    <li class="step-item active">Dibatalkan</li>
-  <?php else: ?>
-    <?php foreach ($poSteps as $idx => $step): ?>
-      <li class="step-item <?= $idx === $curIdx ? 'active' : '' ?>"><?= esc($step['label']) ?></li>
-    <?php endforeach; ?>
-  <?php endif; ?>
-</ul>
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <ul class="steps <?= $stepsColor ?> steps-counter m-0">
+      <?php if ($poStatus === 'cancelled'): ?>
+        <li class="step-item">Draf Pengajuan</li>
+        <li class="step-item active">Dibatalkan</li>
+      <?php else: ?>
+        <?php foreach ($poSteps as $idx => $step): ?>
+          <li class="step-item <?= $idx === $curIdx ? 'active' : '' ?>"><?= esc($step['label']) ?></li>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </ul>
+  </div>
+</div>
 
 <!-- Kartu Ringkasan Informasi Pesanan -->
 <div class="card mb-3 border-0 shadow-sm">

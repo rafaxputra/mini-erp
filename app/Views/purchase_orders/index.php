@@ -47,7 +47,7 @@
   <?php endif; ?>
 </div>
 
-<div class="card mb-3 border-0 shadow-sm">
+<div class="card mb-3 erp-filter-toolbar">
   <div class="card-body p-3">
     <form action="/purchase-orders" method="get">
       <input type="hidden" name="status" value="<?= esc($status) ?>">
@@ -95,7 +95,7 @@
       <table class="table table-vcenter card-table table-hover table-striped">
         <thead>
           <tr>
-            <th style="width: 150px;">Nomor PO</th>
+            <th style="width: 180px;">Nomor PO</th>
             <th>Pemasok</th>
             <th style="width: 120px;">Tanggal</th>
             <th class="text-center" style="width: 120px;">Status</th>
