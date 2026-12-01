@@ -132,6 +132,13 @@ abstract class BaseController extends Controller
     {
         return 'Rp ' . number_format((float) $value, 0, ',', '.');
     }
+    protected function logPriceOverride(string $docType, string $docNumber, array $priceOverrides): void
+    {
+        if (empty($priceOverrides)) {
+            return;
+        }
+        $this->logActivity('Otorisasi Harga', 'Ubah Harga', $docNumber, $docType . ': ' . implode('; ', $priceOverrides));
+    }
     protected function logActivity(string $module, string $action, ?string $refCode, string $description, ?int $userId = null, ?string $userName = null, ?string $userRole = null): void
     {
         try {

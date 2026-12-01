@@ -57,7 +57,7 @@ class PriceAuthService
     public function verifyCode(string $inputCode): bool
     {
         $input = trim($inputCode);
-        if ($input === '') {
+        if (! preg_match('/^\d{6}$/', $input)) {
             return false;
         }
 

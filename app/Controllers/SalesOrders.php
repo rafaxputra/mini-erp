@@ -155,9 +155,12 @@ class SalesOrders extends BaseController
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
             if (! empty($priceOverrides)) {
-                $authCode = (string) $this->request->getPost('manager_auth_code');
+                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
+                if ($authCode === '') {
+                    throw new \RuntimeException('Karena harga jual berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
+                }
                 if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Harga jual diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
                 }
             }
             $soNumber = $this->nextNumber('sales_orders', 'so_number', 'SO', 1002);
@@ -195,11 +198,7 @@ class SalesOrders extends BaseController
                 }
             }
             $db->transCommit();
-            $logDesc = 'Membuat & mengonfirmasi SO baru (' . count($lines) . ' item produk).';
-            if (! empty($priceOverrides)) {
-                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
-            }
-            $this->logActivity('Pesanan Jual (SO)', 'Tambah', $soNumber, $logDesc);
+            $this->logPriceOverride('Pesanan Jual (SO)', $soNumber, $priceOverrides);
             $msg = $hasShortage
                 ? 'Pesanan Jual berhasil dibuat & langsung dikonfirmasi. Stok tersedia berkurang dan notifikasi kekurangan stok telah dikirim ke Staff Purchasing.'
                 : 'Pesanan Jual berhasil dibuat & langsung dikonfirmasi. Stok gudang berkurang sesuai jumlah pesanan.';
@@ -310,7 +309,6 @@ class SalesOrders extends BaseController
             $db->transRollback();
             return redirect()->to('/sales-orders/show/' . $id)->with('error', 'Gagal membatalkan Pesanan Jual: ' . $e->getMessage());
         }
-        $this->logActivity('Pesanan Jual (SO)', 'Batalkan', $so['so_number'], 'Membatalkan SO dan mengembalikan stok. Alasan: ' . $reason);
         return redirect()->to('/sales-orders/show/' . $id)->with('success', 'Pesanan Jual berhasil dibatalkan dan stok yang telah dialokasikan sudah dikembalikan.');
     }
 
@@ -493,9 +491,12 @@ class SalesOrders extends BaseController
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
             if (! empty($priceOverrides)) {
-                $authCode = (string) $this->request->getPost('manager_auth_code');
+                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
+                if ($authCode === '') {
+                    throw new \RuntimeException('Karena harga jual berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
+                }
                 if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Harga jual diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
                 }
             }
 
@@ -545,11 +546,7 @@ class SalesOrders extends BaseController
             }
 
             $db->transCommit();
-            $logDesc = 'Menyimpan revisi SO (' . count($lines) . ' item produk).';
-            if (! empty($priceOverrides)) {
-                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
-            }
-            $this->logActivity('Pesanan Jual (SO)', 'Revisi', $so['so_number'], $logDesc);
+            $this->logPriceOverride('Revisi Pesanan Jual (SO)', $so['so_number'], $priceOverrides);
             $msg = $hasShortage
                 ? 'Revisi Pesanan Jual ' . $so['so_number'] . ' berhasil disimpan. Stok diperbarui dan notifikasi kekurangan baru dikirim ke Purchasing.'
                 : 'Revisi Pesanan Jual ' . $so['so_number'] . ' berhasil disimpan dan stok gudang otomatis disesuaikan.';

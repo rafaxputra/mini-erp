@@ -214,7 +214,6 @@ class GoodsReceipts extends BaseController
                 $db->table('purchase_orders')->where('po_number', $po['po_number'])->update(['status' => 'received', 'updated_at' => date('Y-m-d H:i:s')]);
             }
             $db->transCommit();
-            $this->logActivity('Barang Masuk (GR)', 'Terima', $grNumber, 'Mencatat penerimaan barang untuk PO ' . $po['po_number'] . ' (' . count($lines) . ' item).');
             return redirect()->to('/goods-receipts')->with('success', 'Barang Masuk berhasil disimpan. Stok bertambah sesuai jumlah yang diterima.');
         } catch (\Throwable $e) {
             $db->transRollback();

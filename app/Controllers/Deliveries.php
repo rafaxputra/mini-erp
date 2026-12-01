@@ -278,8 +278,6 @@ class Deliveries extends BaseController
                 }
             }
             $db->transCommit();
-            $statusText = $deliveryStatus === 'scheduled' ? 'Terjadwal' : 'Dalam Pengiriman';
-            $this->logActivity('Pengiriman (DO)', 'Tambah', $deliveryNumber, 'Membuat DO untuk SO ' . $so['so_number'] . ' (Status: ' . $statusText . ', ' . count($lines) . ' item).');
             $msg = $deliveryStatus === 'scheduled'
                 ? 'Pengiriman berhasil dijadwalkan (Status: Terjadwal).'
                 : 'Pengiriman berhasil dibuat (Status: Dalam Pengiriman).';
@@ -336,7 +334,6 @@ class Deliveries extends BaseController
                 }
             }
             $db->transCommit();
-            $this->logActivity('Pengiriman (DO)', 'Selesaikan', $do['delivery_number'], 'Menyelesaikan pengiriman menjadi Terkirim.');
             return redirect()->to('/deliveries')->with('success', 'Pengiriman ' . $do['delivery_number'] . ' berhasil ditandai Terkirim.');
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -491,7 +488,6 @@ class Deliveries extends BaseController
             }
 
             $db->transCommit();
-            $this->logActivity('Pengiriman (DO)', 'Batalkan', $do['delivery_number'], 'Membatalkan DO (Tindak lanjut SO: ' . ($soAction ?: '-') . '). Alasan: ' . $reason);
             if ($soAction === 'cancelled') {
                 $successMsg = 'Pengiriman ' . $do['delivery_number'] . ' dan Pesanan Jual ' . $soRow['so_number'] . ' dibatalkan. Seluruh stok telah dikembalikan ke gudang.';
             } elseif ($soAction === 'revision') {

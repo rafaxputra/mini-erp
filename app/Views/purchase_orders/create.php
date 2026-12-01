@@ -168,7 +168,7 @@
         <div class="small">Anda mengubah harga satuan beli dari harga master produk. Minta dan masukkan kode otorisasi dari Manajer untuk menyimpan PO ini.</div>
       </div>
       <div style="min-width: 240px;">
-        <input type="password" name="manager_auth_code" id="managerAuthCodeInput" class="form-control font-monospace text-center" placeholder="Masukkan kode dari Manajer" autocomplete="off">
+        <input type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" name="manager_auth_code" id="managerAuthCodeInput" class="form-control font-monospace text-center" placeholder="6 digit angka dari Manajer" autocomplete="off">
       </div>
     </div>
   </div>

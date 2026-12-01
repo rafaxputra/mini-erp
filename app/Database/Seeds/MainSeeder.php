@@ -425,7 +425,7 @@ class MainSeeder extends Seeder
         // 7B. RIWAYAT 2 BULAN SEBELUMNYA (SEPTEMBER & OKTOBER) + AWAL NOVEMBER
         //     Disebar merata tiap 2-3 hari agar grafik tren bulanan realistis
         // -------------------------------------------------------------
-        $m2Start = strtotime('first day of -2 months');
+        $m2Start = strtotime('2026-09-01');
         $septPos = [
             ['02', 1, 1, 'Pengadaan awal bulan ATK kantor pusat', [[8, 45, 32000], [1, 35, 15000], [15, 25, 22000]]],
             ['06', 2, 2, 'Pasokan kertas Cabang Sidoarjo', [[9, 40, 36000], [10, 25, 35000], [17, 40, 8500]]],
@@ -454,7 +454,7 @@ class MainSeeder extends Seeder
             $seedSoDelivered('SO-' . str_replace('-', '', $od) . '-00' . ($idx + 1), $custId, $whId, $od, $dd, $note, 'Pengiriman ' . $note, $lines);
         }
 
-        $m1Start = strtotime('first day of -1 month');
+        $m1Start = strtotime('2026-10-01');
         $octPos = [
             ['02', 2, 1, 'Pengadaan kertas awal Oktober', [[8, 50, 32000], [9, 40, 36000], [16, 20, 32000]]],
             ['07', 1, 3, 'Pasokan ATK Hub Surabaya Timur', [[2, 35, 15000], [3, 30, 12000], [18, 30, 16000]]],
@@ -484,7 +484,7 @@ class MainSeeder extends Seeder
         }
 
         // Awal November (tgl 2 - 10) agar grafik bulan berjalan terisi penuh sejak awal bulan
-        $m0Start = strtotime('first day of this month');
+        $m0Start = strtotime('2026-11-01');
         $earlyNovPos = [
             ['02', 4, 1, 'Pengadaan awal November Gudang Utama', [[8, 40, 32000], [1, 30, 15000], [17, 35, 8500]]],
             ['06', 6, 2, 'Pasokan awal November Sidoarjo', [[9, 30, 36000], [15, 25, 22000], [4, 20, 25000]]],

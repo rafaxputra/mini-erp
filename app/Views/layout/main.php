@@ -453,6 +453,12 @@ document.addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('select.js-searchable').forEach(function (el) {
     window.initSearchableSelect(el);
   });
+  const authCodeInp = document.getElementById('managerAuthCodeInput');
+  if (authCodeInp) {
+    authCodeInp.addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    });
+  }
   document.querySelectorAll('form input[maxlength], form textarea[maxlength]').forEach(function (el) {
     if (el.readOnly || el.type === 'hidden') return;
     const max = parseInt(el.getAttribute('maxlength') || '0', 10);

@@ -1,0 +1,43 @@
+#--------------------------------------------------------------------
+# Example Environment Configuration file
+#
+# Salin file ini menjadi .env lalu sesuaikan pengaturan lokal Anda:
+#   Linux/macOS : cp env .env
+#   Windows PS  : Copy-Item env .env
+#--------------------------------------------------------------------
+
+#--------------------------------------------------------------------
+# ENVIRONMENT
+#--------------------------------------------------------------------
+
+# CI_ENVIRONMENT = production
+
+#--------------------------------------------------------------------
+# APP
+#--------------------------------------------------------------------
+
+app.baseURL = 'http://localhost:8080/'
+app.appTimezone = 'Asia/Jakarta'
+# If you have trouble with `.`, you could also use `_`.
+# app_baseURL = ''
+# app.forceGlobalSecureRequests = false
+# app.CSPEnabled = false
+
+#--------------------------------------------------------------------
+# DATABASE
+#--------------------------------------------------------------------
+
+database.default.hostname = localhost
+database.default.database = minierp_dev
+database.default.username = minierp
+database.default.password = isi-password-sendiri
+database.default.DBDriver = Postgre
+# database.default.DBPrefix =
+database.default.port = 5432
+database.default.charset = utf8
+
+#--------------------------------------------------------------------
+# ENCRYPTION
+#--------------------------------------------------------------------
+
+# encryption.key =

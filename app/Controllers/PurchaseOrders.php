@@ -189,9 +189,12 @@ class PurchaseOrders extends BaseController
                 throw new \RuntimeException('Minimal satu detail produk wajib diisi.');
             }
             if (! empty($priceOverrides)) {
-                $authCode = (string) $this->request->getPost('manager_auth_code');
+                $authCode = trim((string) $this->request->getPost('manager_auth_code'));
+                if ($authCode === '') {
+                    throw new \RuntimeException('Karena harga beli berbeda dari harga standar produk, silakan masukkan 6 digit kode otorisasi Manajer.');
+                }
                 if (! (new \App\Libraries\PriceAuthService())->verifyCode($authCode)) {
-                    throw new \RuntimeException('Harga beli diubah dari harga master. Kode otorisasi Manajer wajib diisi dengan benar.');
+                    throw new \RuntimeException('Kode otorisasi Manajer tidak sesuai atau sudah kedaluwarsa. Silakan minta kode 6 digit terbaru dari Manajer.');
                 }
             }
             $poNumber = $this->nextNumber('purchase_orders', 'po_number', 'PO', 1001);
@@ -216,11 +219,7 @@ class PurchaseOrders extends BaseController
                     ->update(['status' => 'ordered', 'updated_at' => date('Y-m-d H:i:s')]);
             }
             $db->transCommit();
-            $logDesc = 'Membuat PO baru (' . count($lines) . ' item produk).';
-            if (! empty($priceOverrides)) {
-                $logDesc .= ' Perubahan harga (otorisasi Manajer): ' . implode('; ', $priceOverrides) . '.';
-            }
-            $this->logActivity('Pesanan Beli (PO)', 'Tambah', $poNumber, $logDesc);
+            $this->logPriceOverride('Pesanan Beli (PO)', $poNumber, $priceOverrides);
             return redirect()->to('/purchase-orders/show/' . $firstId)->with('success', 'Pesanan Beli berhasil dibuat dengan status Draft. Menunggu persetujuan (ACC) Manajer.');
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -278,7 +277,6 @@ class PurchaseOrders extends BaseController
             $db->transRollback();
             return redirect()->to($redirectTarget)->with('error', 'Gagal menyetujui Pesanan Beli.');
         }
-        $this->logActivity('Pesanan Beli (PO)', 'Setujui', $po['po_number'], 'Menyetujui (ACC) Pesanan Beli.');
         return redirect()->to($redirectTarget)->with('success', 'Pesanan Beli berhasil disetujui (ACC). Stok siap diterima oleh petugas Gudang saat barang tiba.');
     }
     public function cancel($id)
@@ -322,8 +320,6 @@ class PurchaseOrders extends BaseController
             $db->transRollback();
             return redirect()->to($redirectTarget)->with('error', 'Gagal membatalkan/menolak Pesanan Beli.');
         }
-        $actLabel = $userRole === 'manajemen' ? 'Tolak' : 'Batalkan';
-        $this->logActivity('Pesanan Beli (PO)', $actLabel, $po['po_number'], $actLabel . ' PO. Alasan: ' . $reason);
         $successMsg = $userRole === 'manajemen' 
             ? 'Pesanan Beli berhasil ditolak beserta alasan penolakannya.' 
             : 'Pesanan Beli berhasil dibatalkan beserta alasannya.';
