@@ -181,7 +181,7 @@ class PurchaseOrders extends BaseController
                 $seen[$pid] = true;
                 $masterPrice = (float) $prod['purchase_price'];
                 if (abs($price - $masterPrice) > 0.01) {
-                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
+                    $priceOverrides[] = $prod['code'] . ' - ' . $prod['name'] . ' (Rp ' . number_format($masterPrice, 0, ',', '.') . ' -> Rp ' . number_format($price, 0, ',', '.') . ')';
                 }
                 $lines[] = ['product_id' => $pid, 'qty' => $qty, 'unit_price' => $price];
             }

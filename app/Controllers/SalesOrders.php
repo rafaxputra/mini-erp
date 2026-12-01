@@ -132,7 +132,7 @@ class SalesOrders extends BaseController
                     throw new \RuntimeException("Harga jual {$prodName} ({$priceFmt}) tidak boleh lebih rendah dari harga belinya ({$minFmt}).");
                 }
                 if (abs($price - $masterPrice) > 0.01) {
-                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
+                    $priceOverrides[] = $prod['code'] . ' - ' . $prod['name'] . ' (Rp ' . number_format($masterPrice, 0, ',', '.') . ' -> Rp ' . number_format($price, 0, ',', '.') . ')';
                 }
                 $stockSvc = new \App\Libraries\StockService();
                 $availInWh = $stockSvc->stockInWarehouse($pid, $warehouseId);
@@ -460,7 +460,7 @@ class SalesOrders extends BaseController
                     throw new \RuntimeException("Harga jual {$prodName} ({$priceFmt}) tidak boleh lebih rendah dari harga belinya ({$minFmt}).");
                 }
                 if (abs($price - $masterPrice) > 0.01) {
-                    $priceOverrides[] = $prod['code'] . ' (' . number_format($masterPrice, 0, ',', '.') . ' -> ' . number_format($price, 0, ',', '.') . ')';
+                    $priceOverrides[] = $prod['code'] . ' - ' . $prod['name'] . ' (Rp ' . number_format($masterPrice, 0, ',', '.') . ' -> Rp ' . number_format($price, 0, ',', '.') . ')';
                 }
                 $availInWh = $stockSvc->stockInWarehouse($pid, $warehouseId);
                 $deductQty = min($qty, max(0, $availInWh));
