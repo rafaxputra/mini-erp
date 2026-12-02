@@ -27,24 +27,28 @@ class Users extends BaseController
             'email' => ['required' => 'Email wajib diisi.', 'valid_email' => 'Format email tidak valid.', 'max_length' => 'Email maksimal 150 karakter.', 'is_unique' => 'Email {value} sudah dipakai pengguna lain.'],
             'password' => ['required' => 'Password wajib diisi.', 'min_length' => 'Password minimal 6 karakter.', 'max_length' => 'Password maksimal 100 karakter.'],
             'role_id' => ['required' => 'Peran wajib dipilih.', 'integer' => 'Peran tidak valid.', 'is_not_unique' => 'Peran yang dipilih tidak ada.'],
+            'expired_at' => ['valid_date' => 'Format tanggal kedaluwarsa tidak valid.'],
         ];
         if (! $this->validate([
             'name' => 'required|min_length[2]|max_length[100]',
             'email' => 'required|valid_email|max_length[150]|is_unique[users.email]',
             'password' => 'required|min_length[6]|max_length[100]',
             'role_id' => 'required|integer|is_not_unique[roles.id]',
+            'expired_at' => 'permit_empty|valid_date[Y-m-d]',
         ], $messages)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         if ((new UserModel())->where('LOWER(email)', strtolower($email))->first()) {
             return redirect()->back()->withInput()->with('errors', ['email' => 'Email ' . $email . ' sudah dipakai pengguna lain.']);
         }
+        $expiredAt = trim((string) ($this->request->getPost('expired_at') ?? ''));
         (new UserModel())->insert([
             'name' => $this->request->getPost('name'),
             'email' => $this->request->getPost('email'),
             'password_hash' => password_hash($this->request->getPost('password'), PASSWORD_DEFAULT),
             'role_id' => (int) $this->request->getPost('role_id'),
             'is_active' => true,
+            'expired_at' => $expiredAt !== '' ? $expiredAt : null,
         ]);
         $this->logActivity('Pengguna', 'Tambah', $email, 'Menambah pengguna ' . $this->request->getPost('name'));
         return redirect()->to('/users')->with('success', 'Pengguna berhasil ditambahkan.');
@@ -71,23 +75,27 @@ class Users extends BaseController
             'email' => ['required' => 'Email wajib diisi.', 'valid_email' => 'Format email tidak valid.', 'max_length' => 'Email maksimal 150 karakter.', 'is_unique' => 'Email {value} sudah dipakai pengguna lain.'],
             'password' => ['required' => 'Password wajib diisi.', 'min_length' => 'Password minimal 6 karakter.', 'max_length' => 'Password maksimal 100 karakter.'],
             'role_id' => ['required' => 'Peran wajib dipilih.', 'integer' => 'Peran tidak valid.', 'is_not_unique' => 'Peran yang dipilih tidak ada.'],
+            'expired_at' => ['valid_date' => 'Format tanggal kedaluwarsa tidak valid.'],
         ];
         if (! $this->validate([
             'name' => 'required|min_length[2]|max_length[100]',
             'email' => 'required|valid_email|max_length[150]|is_unique[users.email,id,' . $id . ']',
             'password' => 'permit_empty|min_length[6]|max_length[100]',
             'role_id' => 'required|integer|is_not_unique[roles.id]',
+            'expired_at' => 'permit_empty|valid_date[Y-m-d]',
         ], $messages)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         if ((new UserModel())->where('LOWER(email)', strtolower($email))->where('id !=', $id)->first()) {
             return redirect()->back()->withInput()->with('errors', ['email' => 'Email ' . $email . ' sudah dipakai pengguna lain.']);
         }
+        $expiredAt = trim((string) ($this->request->getPost('expired_at') ?? ''));
         $data = [
             'name' => $this->request->getPost('name'),
             'email' => $this->request->getPost('email'),
             'role_id' => (int) $this->request->getPost('role_id'),
             'is_active' => (bool) $this->request->getPost('is_active'),
+            'expired_at' => $expiredAt !== '' ? $expiredAt : null,
         ];
         $password = $this->request->getPost('password');
         if ($password !== '' && $password !== null) {
@@ -97,7 +105,7 @@ class Users extends BaseController
             return redirect()->back()->withInput()->with('error', 'Akun sendiri tidak bisa dinonaktifkan.');
         }
         (new UserModel())->update($id, $data);
-        $diff = $this->buildDiffSummary($item, $data, ['name' => 'Nama', 'email' => 'Email', 'role_id' => 'ID Peran']);
+        $diff = $this->buildDiffSummary($item, $data, ['name' => 'Nama', 'email' => 'Email', 'role_id' => 'ID Peran', 'expired_at' => 'Tanggal Kedaluwarsa']);
         if ($password !== '' && $password !== null) {
             $diff .= ($diff === 'Tidak ada perubahan nilai.' ? 'Password diperbarui' : '; Password diperbarui');
         }

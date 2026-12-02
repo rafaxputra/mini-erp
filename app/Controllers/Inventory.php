@@ -82,8 +82,46 @@ class Inventory extends BaseController
         $productId = (int) ($this->request->getGet('product_id') ?? 0);
         $warehouseId = (int) ($this->request->getGet('warehouse_id') ?? 0);
         $movementType = strtoupper(trim((string) ($this->request->getGet('movement_type') ?? '')));
-        $start = (string) ($this->request->getGet('start_date') ?? '');
-        $end = (string) ($this->request->getGet('end_date') ?? '');
+        $sort = strtoupper(trim((string) ($this->request->getGet('sort') ?? 'DESC')));
+        if (! in_array($sort, ['ASC', 'DESC'], true)) {
+            $sort = 'DESC';
+        }
+
+        $hasAnyGet = $this->request->getGet('start_date') !== null || $this->request->getGet('end_date') !== null || $this->request->getGet('q') !== null || $this->request->getGet('product_id') !== null || $this->request->getGet('warehouse_id') !== null || $this->request->getGet('movement_type') !== null || $this->request->getGet('sort') !== null;
+        $start = trim((string) ($this->request->getGet('start_date') ?? ''));
+        $end = trim((string) ($this->request->getGet('end_date') ?? ''));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) $start = '';
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) $end = '';
+        $effectiveStart = $start !== '' ? $start : ($hasAnyGet ? date('Y-m-d', strtotime('-1 month')) : '');
+
+        $openingBalance = null;
+        if ($effectiveStart !== '') {
+            $openSql = 'SELECT COALESCE(SUM(sub.qty_after), 0) AS total_opening
+                        FROM (
+                            SELECT DISTINCT ON (sm.warehouse_id, sm.product_id) sm.qty_after
+                            FROM stock_movements sm
+                            JOIN products p ON p.id = sm.product_id
+                            WHERE DATE(sm.created_at) < ?';
+            $openParams = [$effectiveStart];
+            if ($q !== '') {
+                $openSql .= ' AND (p.code ILIKE ? OR p.name ILIKE ?)';
+                $like = '%' . $q . '%';
+                $openParams[] = $like;
+                $openParams[] = $like;
+            }
+            if ($productId > 0) {
+                $openSql .= ' AND sm.product_id = ?';
+                $openParams[] = $productId;
+            }
+            if ($warehouseId > 0) {
+                $openSql .= ' AND sm.warehouse_id = ?';
+                $openParams[] = $warehouseId;
+            }
+            $openSql .= ' ORDER BY sm.warehouse_id, sm.product_id, sm.created_at DESC, sm.id DESC
+                        ) sub';
+            $openRow = $db->query($openSql, $openParams)->getRowArray();
+            $openingBalance = (int) ($openRow['total_opening'] ?? 0);
+        }
 
         $builder = $db->table('stock_movements sm')
             ->select('sm.*, p.code, p.name AS product_name, u.name AS user_name, w.name AS warehouse_name, gr_ref.purchase_order_id AS ref_po_id, gr_ref.gr_number AS ref_gr_number, so_ref.so_number AS ref_so_number')
@@ -102,10 +140,10 @@ class Inventory extends BaseController
         if ($productId > 0) $builder->where('sm.product_id', $productId);
         if ($warehouseId > 0) $builder->where('sm.warehouse_id', $warehouseId);
         if (in_array($movementType, ['IN', 'OUT', 'ADJUSTMENT'], true)) $builder->where('sm.movement_type', $movementType);
-        if ($start !== '') $builder->where('DATE(sm.created_at) >=', $start);
+        if ($effectiveStart !== '') $builder->where('DATE(sm.created_at) >=', $effectiveStart);
         if ($end !== '') $builder->where('DATE(sm.created_at) <=', $end);
 
-        $items = $builder->orderBy('sm.created_at', 'DESC')->orderBy('sm.id', 'DESC')->limit(200)->get()->getResultArray();
+        $items = $builder->orderBy('sm.created_at', $sort)->orderBy('sm.id', $sort)->limit(200)->get()->getResultArray();
         $warehouses = (new WarehouseModel())->orderBy('id', 'ASC')->findAll();
 
         return view('inventory/movements', [
@@ -117,8 +155,11 @@ class Inventory extends BaseController
             'product_id' => $productId,
             'warehouse_id' => $warehouseId,
             'movement_type' => $movementType,
+            'sort' => $sort,
             'start_date' => $start,
+            'effective_start_date' => $effectiveStart,
             'end_date' => $end,
+            'openingBalance' => $openingBalance,
         ]);
     }
 }

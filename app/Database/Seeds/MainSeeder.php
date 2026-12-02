@@ -330,26 +330,32 @@ class MainSeeder extends Seeder
 
         $seedPoReceived = function (string $poNum, int $supplierId, int $warehouseId, string $orderDate, string $recDate, string $poNotes, string $grNotes, array $lines) {
             $batch = [];
-            foreach ($lines as [$pid, $qty, $price]) {
+            foreach ($lines as $idx => [$pid, $qty, $price]) {
+                $ordSec = 10 + (($idx * 17 + $warehouseId * 7) % 45);
+                $recSec = 5 + (($idx * 23 + $supplierId * 11) % 50);
+                $ordTime = sprintf('09:%02d:%02d', 12 + ($idx % 8), $ordSec);
+                $recTime = sprintf('10:%02d:%02d', 25 + ($idx % 12), $recSec);
                 $batch[] = [
                     'po_number' => $poNum, 'supplier_id' => $supplierId, 'product_id' => $pid,
                     'qty' => $qty, 'unit_price' => $price, 'order_date' => $orderDate,
                     'status' => 'received', 'notes' => $poNotes, 'created_by' => 2,
-                    'created_at' => $orderDate . ' 09:15:00', 'updated_at' => $recDate . ' 10:30:00',
+                    'created_at' => $orderDate . ' ' . $ordTime, 'updated_at' => $recDate . ' ' . $recTime,
                 ];
             }
             $this->db->table('purchase_orders')->insertBatch($batch);
-            $poItems = $this->db->table('purchase_orders')->where('po_number', $poNum)->get()->getResultArray();
+            $poItems = $this->db->table('purchase_orders')->where('po_number', $poNum)->orderBy('id', 'ASC')->get()->getResultArray();
             $grNum = 'GR-' . str_replace('-', '', $recDate) . '-' . substr($poNum, -3);
-            foreach ($poItems as $item) {
+            foreach ($poItems as $idx => $item) {
+                $recSec = 5 + (($idx * 23 + $supplierId * 11) % 50);
+                $recTime = sprintf('10:%02d:%02d', 25 + ($idx % 12), $recSec);
                 $this->db->table('goods_receipts')->insert([
                     'gr_number' => $grNum, 'purchase_order_id' => $item['id'], 'warehouse_id' => $warehouseId,
                     'product_id' => $item['product_id'], 'qty_received' => $item['qty'], 'receipt_date' => $recDate,
                     'notes' => $grNotes, 'received_by' => 3,
-                    'created_at' => $recDate . ' 10:30:00', 'updated_at' => $recDate . ' 10:30:00',
+                    'created_at' => $recDate . ' ' . $recTime, 'updated_at' => $recDate . ' ' . $recTime,
                 ]);
                 $grId = $this->db->insertID();
-                $this->applyStockIn($item['product_id'], $warehouseId, $item['qty'], 'PURCHASE_RECEIPT', $grId, $grNotes . ' (' . $poNum . ')', 3, $recDate . ' 10:30:00');
+                $this->applyStockIn($item['product_id'], $warehouseId, $item['qty'], 'PURCHASE_RECEIPT', $grId, $grNotes . ' (' . $poNum . ')', 3, $recDate . ' ' . $recTime);
             }
         };
 
@@ -398,26 +404,34 @@ class MainSeeder extends Seeder
         // -------------------------------------------------------------
         $seedSoDelivered = function (string $soNum, int $customerId, int $warehouseId, string $orderDate, string $delDate, string $soNotes, string $doNotes, array $lines) {
             $batch = [];
-            foreach ($lines as [$pid, $qty, $price]) {
+            foreach ($lines as $idx => [$pid, $qty, $price]) {
+                $ordSec = 8 + (($idx * 19 + $customerId * 13) % 48);
+                $delSec = 12 + (($idx * 29 + $warehouseId * 9) % 45);
+                $ordTime = sprintf('13:%02d:%02d', 10 + ($idx % 10), $ordSec);
+                $delTime = sprintf('14:%02d:%02d', 20 + ($idx % 10), $delSec);
                 $batch[] = [
                     'so_number' => $soNum, 'customer_id' => $customerId, 'warehouse_id' => $warehouseId,
                     'product_id' => $pid, 'qty' => $qty, 'unit_price' => $price, 'order_date' => $orderDate,
                     'status' => 'delivered', 'notes' => $soNotes, 'created_by' => 4,
-                    'created_at' => $orderDate . ' 09:30:00', 'updated_at' => $delDate . ' 10:30:00',
+                    'created_at' => $orderDate . ' ' . $ordTime, 'updated_at' => $delDate . ' ' . $delTime,
                 ];
             }
             $this->db->table('sales_orders')->insertBatch($batch);
-            $soItems = $this->db->table('sales_orders')->where('so_number', $soNum)->get()->getResultArray();
+            $soItems = $this->db->table('sales_orders')->where('so_number', $soNum)->orderBy('id', 'ASC')->get()->getResultArray();
             $doNum = 'DO-' . str_replace('-', '', $delDate) . '-' . substr($soNum, -3);
-            foreach ($soItems as $item) {
+            foreach ($soItems as $idx => $item) {
+                $ordSec = 8 + (($idx * 19 + $customerId * 13) % 48);
+                $delSec = 12 + (($idx * 29 + $warehouseId * 9) % 45);
+                $ordTime = sprintf('13:%02d:%02d', 10 + ($idx % 10), $ordSec);
+                $delTime = sprintf('14:%02d:%02d', 20 + ($idx % 10), $delSec);
                 $this->db->table('deliveries')->insert([
                     'delivery_number' => $doNum, 'sales_order_id' => $item['id'], 'warehouse_id' => $warehouseId,
                     'product_id' => $item['product_id'], 'qty_delivered' => $item['qty'], 'delivery_date' => $delDate,
-                    'delivery_time' => '10:30', 'status' => 'delivered',
+                    'delivery_time' => substr($delTime, 0, 5), 'status' => 'delivered',
                     'notes' => $doNotes, 'delivered_by' => 3,
-                    'created_at' => $delDate . ' 10:30:00', 'updated_at' => $delDate . ' 10:30:00',
+                    'created_at' => $delDate . ' ' . $delTime, 'updated_at' => $delDate . ' ' . $delTime,
                 ]);
-                $this->applyStockOut($item['product_id'], $warehouseId, $item['qty'], 'SALES_ORDER', $item['id'], $doNotes . ' (' . $soNum . ')', 4, $orderDate . ' 09:30:00');
+                $this->applyStockOut($item['product_id'], $warehouseId, $item['qty'], 'SALES_ORDER', $item['id'], $doNotes . ' (' . $soNum . ')', 4, $orderDate . ' ' . $ordTime);
             }
         };
 
@@ -537,18 +551,20 @@ class MainSeeder extends Seeder
             ['so_number' => $so7Num, 'customer_id' => 6, 'warehouse_id' => 2, 'product_id' => 17, 'qty' => 20, 'unit_price' => 15000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Toko Mandiri Jaya Krian - Menunggu jadwal pickup', 'created_by' => 4, 'created_at' => $d1 . ' 10:30:00', 'updated_at' => $d1 . ' 11:15:00'],
             ['so_number' => $so7Num, 'customer_id' => 6, 'warehouse_id' => 2, 'product_id' => 13, 'qty' => 8, 'unit_price' => 75000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Stapler besar kebutuhan toko', 'created_by' => 4, 'created_at' => $d1 . ' 10:30:00', 'updated_at' => $d1 . ' 11:15:00'],
         ]);
-        foreach ($this->db->table('sales_orders')->where('so_number', $so7Num)->get()->getResultArray() as $item) {
-            $this->applyStockOut($item['product_id'], 2, $item['qty'], 'SALES_ORDER', $item['id'], 'Alokasi stok untuk pesanan dikonfirmasi (' . $so7Num . ')', 4, $d1 . ' 11:15:00');
+        foreach ($this->db->table('sales_orders')->where('so_number', $so7Num)->orderBy('id', 'ASC')->get()->getResultArray() as $idx => $item) {
+            $ts = $d1 . ' ' . sprintf('11:%02d:%02d', 15 + $idx, 12 + ($idx * 19));
+            $this->applyStockOut($item['product_id'], 2, $item['qty'], 'SALES_ORDER', $item['id'], 'Alokasi stok untuk pesanan dikonfirmasi (' . $so7Num . ')', 4, $ts);
         }
 
         // SO 8: Status CONFIRMED (Siap Kirim dari Hub Surabaya Timur)
         $so8Num = 'SO-' . $n1 . '-002';
         $this->db->table('sales_orders')->insertBatch([
-            ['so_number' => $so8Num, 'customer_id' => 3, 'warehouse_id' => 3, 'product_id' => 9, 'qty' => 15, 'unit_price' => 52000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Toko Sinar Abadi Kediri - Siap dikirim kargo', 'created_by' => 4, 'created_at' => $d1 . ' 14:00:00', 'updated_at' => $d1 . ' 15:00:00'],
-            ['so_number' => $so8Num, 'customer_id' => 3, 'warehouse_id' => 3, 'product_id' => 2, 'qty' => 15, 'unit_price' => 25000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pulpen biru pesanan toko', 'created_by' => 4, 'created_at' => $d1 . ' 14:00:00', 'updated_at' => $d1 . ' 15:00:00'],
+            ['so_number' => $so8Num, 'customer_id' => 3, 'warehouse_id' => 3, 'product_id' => 9, 'qty' => 15, 'unit_price' => 52000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Toko Sinar Abadi Kediri - Siap dikirim kargo', 'created_by' => 4, 'created_at' => $d1 . ' 14:00:11', 'updated_at' => $d1 . ' 15:00:24'],
+            ['so_number' => $so8Num, 'customer_id' => 3, 'warehouse_id' => 3, 'product_id' => 2, 'qty' => 15, 'unit_price' => 25000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pulpen biru pesanan toko', 'created_by' => 4, 'created_at' => $d1 . ' 14:00:11', 'updated_at' => $d1 . ' 15:01:08'],
         ]);
-        foreach ($this->db->table('sales_orders')->where('so_number', $so8Num)->get()->getResultArray() as $item) {
-            $this->applyStockOut($item['product_id'], 3, $item['qty'], 'SALES_ORDER', $item['id'], 'Alokasi stok untuk pesanan dikonfirmasi (' . $so8Num . ')', 4, $d1 . ' 15:00:00');
+        foreach ($this->db->table('sales_orders')->where('so_number', $so8Num)->orderBy('id', 'ASC')->get()->getResultArray() as $idx => $item) {
+            $ts = $d1 . ' ' . sprintf('15:%02d:%02d', $idx, 24 + ($idx * 17));
+            $this->applyStockOut($item['product_id'], 3, $item['qty'], 'SALES_ORDER', $item['id'], 'Alokasi stok untuk pesanan dikonfirmasi (' . $so8Num . ')', 4, $ts);
         }
 
         // SO 9: Status REVISION (Butuh Revisi oleh Sales)
@@ -560,12 +576,13 @@ class MainSeeder extends Seeder
         // SO 10: Status CONFIRMED (Pesanan Baru Langsung Dikonfirmasi Sales)
         $so10Num = 'SO-' . $n1 . '-003';
         $this->db->table('sales_orders')->insertBatch([
-            ['so_number' => $so10Num, 'customer_id' => 8, 'warehouse_id' => 1, 'product_id' => 8, 'qty' => 10, 'unit_price' => 46000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pesanan kertas HVS koperasi tahunan', 'created_by' => 4, 'created_at' => $d1 . ' 16:30:00', 'updated_at' => $d1 . ' 16:30:00'],
-            ['so_number' => $so10Num, 'customer_id' => 8, 'warehouse_id' => 1, 'product_id' => 1, 'qty' => 10, 'unit_price' => 25000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pesanan pulpen koperasi', 'created_by' => 4, 'created_at' => $d1 . ' 16:30:00', 'updated_at' => $d1 . ' 16:30:00'],
+            ['so_number' => $so10Num, 'customer_id' => 8, 'warehouse_id' => 1, 'product_id' => 8, 'qty' => 10, 'unit_price' => 46000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pesanan kertas HVS koperasi tahunan', 'created_by' => 4, 'created_at' => $d1 . ' 16:30:14', 'updated_at' => $d1 . ' 16:30:14'],
+            ['so_number' => $so10Num, 'customer_id' => 8, 'warehouse_id' => 1, 'product_id' => 1, 'qty' => 10, 'unit_price' => 25000, 'order_date' => $d1, 'status' => 'confirmed', 'notes' => 'Pesanan pulpen koperasi', 'created_by' => 4, 'created_at' => $d1 . ' 16:31:05', 'updated_at' => $d1 . ' 16:31:05'],
         ]);
-        $so10Rows = $this->db->table('sales_orders')->where('so_number', $so10Num)->get()->getResultArray();
-        foreach ($so10Rows as $sr) {
-            $this->applyStockOut((int) $sr['product_id'], 1, (int) $sr['qty'], 'SALES_ORDER', (int) $sr['id'], 'Pesanan Jual ' . $so10Num, 4, $d1 . ' 16:30:00');
+        $so10Rows = $this->db->table('sales_orders')->where('so_number', $so10Num)->orderBy('id', 'ASC')->get()->getResultArray();
+        foreach ($so10Rows as $idx => $sr) {
+            $ts = $d1 . ' ' . sprintf('16:%02d:%02d', 30 + $idx, 14 + ($idx * 23));
+            $this->applyStockOut((int) $sr['product_id'], 1, (int) $sr['qty'], 'SALES_ORDER', (int) $sr['id'], 'Pesanan Jual ' . $so10Num, 4, $ts);
         }
 
         // SO 11: Status CANCELLED (Pembatalan Pesanan dengan Alasan Audit)
@@ -592,15 +609,21 @@ class MainSeeder extends Seeder
                 $before = $running;
                 if ($mv['movement_type'] === 'IN') {
                     $after = $before + (int) $mv['qty'];
+                    $flowNote = ' [Awal: ' . $before . ', Masuk: +' . (int) $mv['qty'] . ', Akhir: ' . $after . ']';
                 } elseif ($mv['movement_type'] === 'OUT') {
                     $after = $before - (int) $mv['qty'];
+                    $flowNote = ' [Awal: ' . $before . ', Keluar: -' . (int) $mv['qty'] . ', Akhir: ' . $after . ']';
                 } else {
                     $after = $before + (int) $mv['qty'];
+                    $flowNote = ' [Awal: ' . $before . ', Koreksi: ' . (int) $mv['qty'] . ', Akhir: ' . $after . ']';
                 }
-                if ((int) $mv['qty_before'] !== $before || (int) $mv['qty_after'] !== $after) {
+                $cleanBaseNote = preg_replace('/\s*\[Awal:.*\]$/', '', (string) ($mv['notes'] ?? ''));
+                $newNotes = trim($cleanBaseNote) . $flowNote;
+                if ((int) $mv['qty_before'] !== $before || (int) $mv['qty_after'] !== $after || $mv['notes'] !== $newNotes) {
                     $this->db->table('stock_movements')->where('id', $mv['id'])->update([
                         'qty_before' => $before,
                         'qty_after'  => $after,
+                        'notes'      => $newNotes,
                     ]);
                 }
                 $running = $after;

@@ -43,6 +43,10 @@ class Auth extends BaseController
             $this->logActivity('Autentikasi', 'Login Gagal', $email, 'Percobaan login ditolak: akun tidak aktif.', (int) $user['id'], $user['name'], $user['role_name']);
             return redirect()->to('/auth/login')->withInput()->with('error', 'Akun tidak aktif. Hubungi admin.');
         }
+        if (! empty($user['expired_at']) && substr((string) $user['expired_at'], 0, 10) < date('Y-m-d')) {
+            $this->logActivity('Autentikasi', 'Login Gagal', $email, 'Percobaan login ditolak: akun telah kedaluwarsa.', (int) $user['id'], $user['name'], $user['role_name']);
+            return redirect()->to('/auth/login')->withInput()->with('error', 'Akun Anda sudah kedaluwarsa. Hubungi admin.');
+        }
         session()->regenerate(true);
         session()->set(['user_id' => $user['id'], 'user_name' => $user['name'], 'user_email' => $user['email'], 'user_role' => $user['role_name']]);
         $this->logActivity('Autentikasi', 'Login', $user['email'], 'Pengguna berhasil login ke sistem.', (int) $user['id'], $user['name'], $user['role_name']);

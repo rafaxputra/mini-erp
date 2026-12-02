@@ -35,6 +35,11 @@
               <?php endforeach; ?>
             </select>
           </div>
+          <div class="mb-3">
+            <label class="form-label">Tanggal Kedaluwarsa Akun (Opsional)</label>
+            <input type="date" name="expired_at" class="form-control" value="<?= esc(old('expired_at', ! empty($item['expired_at']) ? substr((string) $item['expired_at'], 0, 10) : '')) ?>">
+            <div class="form-hint">Kosongkan jika akun tidak memiliki batas masa aktif. Jika tanggal ini terlewati, akun tidak dapat login.</div>
+          </div>
           <?php if ($item): ?>
             <div class="mb-3">
               <label class="form-check">

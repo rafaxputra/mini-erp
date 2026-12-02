@@ -32,7 +32,8 @@
             <th>Pengguna</th>
             <th>Peran</th>
             <th class="text-center" style="width: 110px;">Status</th>
-            <th style="width: 140px;">Dibuat</th>
+            <th style="width: 150px;">Kedaluwarsa</th>
+            <th style="width: 120px;">Dibuat</th>
             <th class="text-end" style="width: 180px;">Aksi</th>
           </tr>
         </thead>
@@ -55,6 +56,19 @@
               <span class="badge bg-success-lt fw-bold">Aktif</span>
             <?php else: ?>
               <span class="badge bg-danger-lt fw-bold">Nonaktif</span>
+            <?php endif; ?>
+          </td>
+          <td class="text-secondary small text-nowrap">
+            <?php if (! empty($u['expired_at'])):
+              $expDate = substr((string) $u['expired_at'], 0, 10);
+              $isExpired = $expDate < date('Y-m-d');
+            ?>
+              <?= esc(date('d/m/Y', strtotime($expDate))) ?>
+              <?php if ($isExpired): ?>
+                <span class="badge bg-danger-lt ms-1">Kedaluwarsa</span>
+              <?php endif; ?>
+            <?php else: ?>
+              <span class="text-muted">-</span>
             <?php endif; ?>
           </td>
           <td class="text-secondary small"><?= esc(substr($u['created_at'], 0, 10)) ?></td>

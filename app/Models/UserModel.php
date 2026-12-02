@@ -8,6 +8,6 @@ class UserModel extends Model
     protected $useAutoIncrement = true;
     protected $returnType = 'array';
     protected $useTimestamps = true;
-    protected $allowedFields = ['name', 'email', 'password_hash', 'role_id', 'is_active'];
+    protected $allowedFields = ['name', 'email', 'password_hash', 'role_id', 'is_active', 'expired_at'];
     protected array $casts = ['is_active' => 'boolean'];
 }

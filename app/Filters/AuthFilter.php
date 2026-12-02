@@ -16,7 +16,7 @@ class AuthFilter implements FilterInterface
         }
 
         $user = \Config\Database::connect()->table('users u')
-            ->select('u.is_active, r.name AS role_name')
+            ->select('u.is_active, u.expired_at, r.name AS role_name')
             ->join('roles r', 'r.id = u.role_id', 'left')
             ->where('u.id', $userId)
             ->get()
@@ -28,6 +28,14 @@ class AuthFilter implements FilterInterface
                 return service('response')->setStatusCode(401)->setJSON(['error' => 'Akun dinonaktifkan atau tidak ditemukan.']);
             }
             return redirect()->to('/auth/login')->with('error', 'Akun Anda tidak aktif. Hubungi admin.');
+        }
+
+        if (! empty($user['expired_at']) && substr((string) $user['expired_at'], 0, 10) < date('Y-m-d')) {
+            session()->destroy();
+            if ($request->isAJAX()) {
+                return service('response')->setStatusCode(401)->setJSON(['error' => 'Akun Anda sudah kedaluwarsa.']);
+            }
+            return redirect()->to('/auth/login')->with('error', 'Akun Anda sudah kedaluwarsa. Hubungi admin.');
         }
 
         if (! empty($user['role_name']) && session()->get('user_role') !== $user['role_name']) {
