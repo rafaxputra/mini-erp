@@ -89,25 +89,11 @@ class Deliveries extends BaseController
                 ->orHavingLike('MIN(w.name)', $q, 'both', null, true);
         }
 
-        $allRows = $subQuery->orderBy('delivery_date', 'DESC')->orderBy('created_at', 'DESC')->get()->getResultArray();
-        $total = count($allRows);
-        $perPage = $this->resolvePerPage(7);
-        $lastPage = max(1, (int) ceil($total / $perPage));
-        $page = (int) ($this->request->getGet('page') ?? 1);
-        if ($page < 1) $page = 1;
-        if ($page > $lastPage) $page = $lastPage;
-
-        $items = array_slice($allRows, ($page - 1) * $perPage, $perPage);
+        $subQuery->orderBy('delivery_date', 'DESC')->orderBy('created_at', 'DESC');
+        $paged = $this->paginateGroupedQuery($subQuery, 7);
+        $items = $paged['items'];
+        $pager = $paged['pager'];
         $warehouses = (new WarehouseModel())->orderBy('id', 'ASC')->findAll();
-
-        $pager = [
-            'page' => $page,
-            'lastPage' => $lastPage,
-            'total' => $total,
-            'perPage' => $perPage,
-            'from' => $total ? ($page - 1) * $perPage + 1 : 0,
-            'to' => min($total, $page * $perPage),
-        ];
 
         return view('deliveries/index', [
             'title' => 'Pengiriman',

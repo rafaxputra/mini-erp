@@ -330,23 +330,26 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
         <div class="d-flex align-items-center gap-3 ms-auto">
           <?php
             $cmdSearchShort = match ($role) {
+                'admin'      => 'Cari Produk, Pelanggan, Pemasok...',
                 'sales'      => 'Cari Produk, SO, Pelanggan...',
                 'purchasing' => 'Cari Produk, PO, Pemasok...',
                 'gudang'     => 'Cari Produk, DO, GR...',
-                default      => 'Cari Produk, SO, PO...',
+                'manajemen'  => 'Cari Produk, SO, PO...',
+                default      => 'Cari Produk...',
             };
             $cmdSearchLong = match ($role) {
+                'admin'      => 'Ketik nama/kode produk, nama pelanggan, atau nama pemasok...',
                 'sales'      => 'Ketik nama produk, nomor SO, atau nama pelanggan...',
                 'purchasing' => 'Ketik nama produk, nomor PO, atau nama pemasok...',
                 'gudang'     => 'Ketik nama produk, nomor pengiriman (DO), atau barang masuk (GR)...',
-                default      => 'Ketik nama produk, nomor SO/PO, pelanggan, atau pemasok...',
+                'manajemen'  => 'Ketik nama produk, nomor SO, atau nomor PO...',
+                default      => 'Ketik nama atau kode produk...',
             };
           ?>
           <button type="button" id="erpCmdTrigger" class="erp-cmd-trigger" data-bs-toggle="modal" data-bs-target="#erpCommandModal">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             <span class="flex-grow-1 text-start d-none d-md-inline"><?= esc($cmdSearchShort) ?></span>
             <span class="flex-grow-1 text-start d-inline d-md-none">Cari...</span>
-            <kbd class="erp-kbd d-none d-md-inline">Ctrl K</kbd>
           </button>
 
           <div class="d-none d-sm-flex align-items-center gap-2 ps-3 border-start">
@@ -408,6 +411,13 @@ if (localStorage.getItem('erp_sidebar_collapsed') === '1' && window.innerWidth >
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.49.1/dist/apexcharts.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+// Helper global escape HTML untuk mencegah DOM XSS
+window.escHtml = function (str) {
+  return String(str ?? '').replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+};
+
 // Helper global untuk mengubah select panjang menjadi dropdown searchable (ketik manual & pilih)
 window.initSearchableSelect = function (el) {
   if (!el || typeof TomSelect === 'undefined' || el.tomselect) return null;
@@ -462,6 +472,15 @@ document.addEventListener('DOMContentLoaded', function () {
       this.value = this.value.replace(/\D/g, '').slice(0, 6);
     });
   }
+  document.querySelectorAll('form[method="post" i]').forEach(function (f) {
+    if (!f.querySelector('input[name="<?= csrf_token() ?>"]')) {
+      const inp = document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = '<?= csrf_token() ?>';
+      inp.value = '<?= csrf_hash() ?>';
+      f.appendChild(inp);
+    }
+  });
   document.querySelectorAll('form input[maxlength], form textarea[maxlength]').forEach(function (el) {
     if (el.readOnly || el.type === 'hidden') return;
     const max = parseInt(el.getAttribute('maxlength') || '0', 10);
@@ -539,6 +558,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!form || form.tagName !== 'FORM') return;
 
     if ((form.method || '').toUpperCase() === 'POST') {
+      if (!form.querySelector('input[name="<?= csrf_token() ?>"]')) {
+        const csrfInp = document.createElement('input');
+        csrfInp.type = 'hidden';
+        csrfInp.name = '<?= csrf_token() ?>';
+        csrfInp.value = '<?= csrf_hash() ?>';
+        form.appendChild(csrfInp);
+      }
       const dangerousRegex = /['";<>\\]/;
       const inputs = form.querySelectorAll('input[type="text"], input[type="email"], input[type="tel"], input:not([type]), textarea');
       for (let i = 0; i < inputs.length; i++) {
@@ -761,12 +787,12 @@ document.addEventListener('DOMContentLoaded', function () {
               return;
             }
             cmdResults.innerHTML = data.items.map(item => `
-              <a href="${item.url}" class="erp-cmd-result-item">
+              <a href="${escHtml(item.url)}" class="erp-cmd-result-item">
                 <div>
-                  <div class="fw-semibold small">${item.title}</div>
-                  <div class="text-secondary" style="font-size:0.75rem;">${item.subtitle}</div>
+                  <div class="fw-semibold small">${escHtml(item.title)}</div>
+                  <div class="text-secondary" style="font-size:0.75rem;">${escHtml(item.subtitle)}</div>
                 </div>
-                <span class="badge bg-secondary-lt">${item.type}</span>
+                <span class="badge bg-secondary-lt">${escHtml(item.type)}</span>
               </a>
             `).join('');
           })
@@ -820,16 +846,36 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="px-2 py-1 text-uppercase text-secondary fw-bold" style="font-size: 0.7rem; letter-spacing: .05em;">Pintasan Cepat</div>
         <a href="/dashboard" class="erp-cmd-result-item"><span>Dashboard Utama</span><span class="badge bg-primary-lt">Halaman</span></a>
         <a href="/products" class="erp-cmd-result-item"><span>Katalog Produk</span><span class="badge bg-secondary-lt">Master</span></a>
-        <a href="/inventory" class="erp-cmd-result-item"><span>Stok Persediaan</span><span class="badge bg-secondary-lt">Gudang</span></a>
-        <?php if (in_array($role, ['admin', 'sales', 'manajemen'], true)): ?>
+        <?php if ($role !== 'admin'): ?>
+          <a href="/inventory" class="erp-cmd-result-item"><span>Stok Persediaan</span><span class="badge bg-secondary-lt">Persediaan</span></a>
+        <?php endif; ?>
+        <?php if ($role === 'admin'): ?>
+          <a href="/customers" class="erp-cmd-result-item"><span>Daftar Pelanggan</span><span class="badge bg-secondary-lt">Master</span></a>
+          <a href="/suppliers" class="erp-cmd-result-item"><span>Daftar Pemasok</span><span class="badge bg-secondary-lt">Master</span></a>
+          <a href="/warehouses" class="erp-cmd-result-item"><span>Daftar Gudang</span><span class="badge bg-secondary-lt">Master</span></a>
+          <a href="/users" class="erp-cmd-result-item"><span>Kelola Pengguna</span><span class="badge bg-secondary-lt">Pengaturan</span></a>
+        <?php endif; ?>
+        <?php if ($role === 'sales'): ?>
           <a href="/sales-orders" class="erp-cmd-result-item"><span>Daftar Pesanan Penjualan (SO)</span><span class="badge bg-success-lt">Penjualan</span></a>
+          <a href="/customers" class="erp-cmd-result-item"><span>Daftar Pelanggan</span><span class="badge bg-secondary-lt">Master</span></a>
         <?php endif; ?>
-        <?php if (in_array($role, ['admin', 'purchasing', 'manajemen'], true)): ?>
+        <?php if ($role === 'purchasing'): ?>
           <a href="/purchase-orders" class="erp-cmd-result-item"><span>Daftar Pesanan Pembelian (PO)</span><span class="badge bg-azure-lt">Pembelian</span></a>
+          <a href="/suppliers" class="erp-cmd-result-item"><span>Daftar Pemasok</span><span class="badge bg-secondary-lt">Master</span></a>
+          <a href="/inventory/movements" class="erp-cmd-result-item"><span>Mutasi Stok</span><span class="badge bg-secondary-lt">Persediaan</span></a>
         <?php endif; ?>
-        <?php if (in_array($role, ['admin', 'gudang', 'manajemen'], true)): ?>
+        <?php if ($role === 'gudang'): ?>
           <a href="/deliveries" class="erp-cmd-result-item"><span>Pengiriman Barang (DO)</span><span class="badge bg-primary-lt">Gudang</span></a>
           <a href="/goods-receipts" class="erp-cmd-result-item"><span>Penerimaan Barang (GR)</span><span class="badge bg-primary-lt">Gudang</span></a>
+          <a href="/inventory/movements" class="erp-cmd-result-item"><span>Mutasi Stok</span><span class="badge bg-secondary-lt">Persediaan</span></a>
+        <?php endif; ?>
+        <?php if ($role === 'manajemen'): ?>
+          <a href="/sales-orders" class="erp-cmd-result-item"><span>Daftar Pesanan Penjualan (SO)</span><span class="badge bg-success-lt">Penjualan</span></a>
+          <a href="/purchase-orders" class="erp-cmd-result-item"><span>Daftar Pesanan Pembelian (PO)</span><span class="badge bg-azure-lt">Pembelian</span></a>
+          <a href="/price-auth" class="erp-cmd-result-item"><span>Kode Otorisasi Harga</span><span class="badge bg-warning-lt">Otorisasi</span></a>
+        <?php endif; ?>
+        <?php if (in_array($role, ['admin', 'manajemen'], true)): ?>
+          <a href="/audit-logs" class="erp-cmd-result-item"><span>Log Aktivitas</span><span class="badge bg-secondary-lt">Audit</span></a>
         <?php endif; ?>
       </div>
     </div>

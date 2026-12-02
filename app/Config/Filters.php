@@ -76,12 +76,12 @@ class Filters extends BaseFilters
         'before' => [
             'triminput',
             // 'honeypot',
-            // 'csrf',
+            'csrf',
             // 'invalidchars',
         ],
         'after' => [
             // 'honeypot',
-            // 'secureheaders',
+            'secureheaders',
         ],
     ];
 

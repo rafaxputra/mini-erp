@@ -132,6 +132,31 @@ abstract class BaseController extends Controller
     {
         return 'Rp ' . number_format((float) $value, 0, ',', '.');
     }
+    protected function paginateGroupedQuery($builder, int $defaultPerPage = 7): array
+    {
+        $db = \Config\Database::connect();
+        $countSql = (clone $builder)->getCompiledSelect(false);
+        $total = (int) ($db->query("SELECT COUNT(*) AS c FROM ({$countSql}) _grp_cnt")->getRow('c') ?? 0);
+        $perPage = $this->resolvePerPage($defaultPerPage);
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = (int) ($this->request->getGet('page') ?? 1);
+        if ($page < 1) $page = 1;
+        if ($page > $lastPage) $page = $lastPage;
+
+        $items = $builder->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+
+        return [
+            'items' => $items,
+            'pager' => [
+                'page' => $page,
+                'lastPage' => $lastPage,
+                'total' => $total,
+                'perPage' => $perPage,
+                'from' => $total ? ($page - 1) * $perPage + 1 : 0,
+                'to' => min($total, $page * $perPage),
+            ],
+        ];
+    }
     protected function logPriceOverride(string $docType, string $docNumber, array $priceOverrides): void
     {
         if (empty($priceOverrides)) {

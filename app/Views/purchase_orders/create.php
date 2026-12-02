@@ -49,19 +49,19 @@
           <select name="supplier_id" class="form-select js-searchable" required>
             <option value="">-- Ketik / Pilih Pemasok --</option>
             <?php foreach ($suppliers as $s): ?>
-              <option value="<?= esc($s['id']) ?>"><?= esc($s['code']) ?> - <?= esc($s['name']) ?></option>
+              <option value="<?= esc($s['id']) ?>" <?= (string) old('supplier_id') === (string) $s['id'] ? 'selected' : '' ?>><?= esc($s['code']) ?> - <?= esc($s['name']) ?></option>
             <?php endforeach; ?>
           </select>
           <div class="form-text">Pemasok yang menyediakan barang untuk pesanan ini.</div>
         </div>
         <div class="col-md-5">
           <label class="form-label required">Tanggal Pesanan</label>
-          <input type="date" name="order_date" class="form-control" value="<?= date('Y-m-d') ?>" required>
+          <input type="date" name="order_date" class="form-control" value="<?= esc(old('order_date', date('Y-m-d'))) ?>" required>
           <div class="form-text text-muted"><span class="badge bg-secondary-lt">Info</span> Gudang penyimpanan fisik ditentukan oleh petugas saat Penerimaan Barang (GR).</div>
         </div>
         <div class="col-12">
           <label class="form-label">Catatan Tambahan</label>
-          <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Pesanan rutin berkala ke vendor"></textarea>
+          <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Pesanan rutin berkala ke vendor"><?= esc(old('notes')) ?></textarea>
         </div>
       </div>
     </div>
@@ -91,18 +91,43 @@
         </thead>
         <tbody id="detailRows">
           <?php
-            $initProductId = $selectedProductId ?? 0;
-            $initQty = $suggestedQty ?? 1;
-            $initPrice = 0;
-            if ($initProductId) {
-                foreach ($products as $p) {
-                    if ((int)$p['id'] === (int)$initProductId) {
-                        $initPrice = (float) $p['purchase_price'];
-                        break;
-                    }
-                }
+            $oldProdIds = (array) old('product_id', []);
+            $oldQtys = (array) old('qty', []);
+            $oldPrices = (array) old('unit_price', []);
+            $rowLoop = [];
+            if (! empty($oldProdIds)) {
+              foreach ($oldProdIds as $idx => $pid) {
+                $rawP = str_replace('.', '', (string) ($oldPrices[$idx] ?? ''));
+                $rowLoop[] = [
+                  'product_id' => (int) $pid,
+                  'qty' => max(1, (int) ($oldQtys[$idx] ?? 1)),
+                  'unit_price' => $rawP !== '' ? (float) $rawP : null,
+                ];
+              }
+            } else {
+              $rowLoop[] = [
+                'product_id' => (int) ($selectedProductId ?? 0),
+                'qty' => (int) ($suggestedQty ?? 1),
+                'unit_price' => null,
+              ];
             }
-            $initSubtotal = $initPrice * $initQty;
+            $totalInitSubtotal = 0;
+            foreach ($rowLoop as $rItem):
+              $initProductId = $rItem['product_id'];
+              $initQty = $rItem['qty'];
+              $initPrice = $rItem['unit_price'];
+              if ($initPrice === null && $initProductId) {
+                $initPrice = 0;
+                foreach ($products as $p) {
+                  if ((int) $p['id'] === $initProductId) {
+                    $initPrice = (float) $p['purchase_price'];
+                    break;
+                  }
+                }
+              }
+              $initPrice = (float) ($initPrice ?? 0);
+              $initSubtotal = $initPrice * $initQty;
+              $totalInitSubtotal += $initSubtotal;
           ?>
           <tr>
             <td>
@@ -116,7 +141,7 @@
                     data-min-stock="<?= (int) $p['min_stock'] ?>"
                     data-max-stock="<?= (int) $p['max_stock'] ?>"
                     data-on-order="<?= (int) $p['on_order_qty'] ?>"
-                    <?= ($initProductId && (int)$p['id'] === (int)$initProductId) ? 'selected' : '' ?>>
+                    <?= ($initProductId && (int)$p['id'] === $initProductId) ? 'selected' : '' ?>>
                     <?= esc($p['code']) ?> - <?= esc($p['name']) ?>
                   </option>
                 <?php endforeach; ?>
@@ -149,11 +174,12 @@
               </button>
             </td>
           </tr>
+          <?php endforeach; ?>
         </tbody>
         <tfoot class="table-light">
           <tr>
             <td colspan="5" class="text-end fw-bold fs-3">Total Estimasi Nilai PO:</td>
-            <td class="text-end fw-bold fs-2 text-primary" id="totalAmount"><?= $initSubtotal > 0 ? 'Rp ' . number_format($initSubtotal, 0, ',', '.') : 'Rp 0' ?></td>
+            <td class="text-end fw-bold fs-2 text-primary" id="totalAmount"><?= $totalInitSubtotal > 0 ? 'Rp ' . number_format($totalInitSubtotal, 0, ',', '.') : 'Rp 0' ?></td>
             <td></td>
           </tr>
         </tfoot>

@@ -1466,7 +1466,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(r => r.json())
         .then(data => {
           if (data.error || !data.po) {
-            drawerBody.innerHTML = '<div class="alert alert-danger">' + (data.error || 'Gagal memuat data.') + '</div>';
+            drawerBody.innerHTML = '<div class="alert alert-danger">' + escHtml(data.error || 'Gagal memuat data.') + '</div>';
             return;
           }
           const po = data.po;
@@ -1475,19 +1475,19 @@ document.addEventListener('DOMContentLoaded', function () {
           const rowsHtml = items.map(it => {
             total += Number(it.subtotal || 0);
             return `<tr>
-              <td><div class="fw-semibold small">${it.name}</div><div class="text-secondary" style="font-size:0.72rem;">${it.code}</div></td>
-              <td class="text-center small tabular-nums">${it.qty} ${it.unit}</td>
+              <td><div class="fw-semibold small">${escHtml(it.name)}</div><div class="text-secondary" style="font-size:0.72rem;">${escHtml(it.code)}</div></td>
+              <td class="text-center small tabular-nums">${Number(it.qty || 0)} ${escHtml(it.unit)}</td>
               <td class="text-end small fw-bold tabular-nums">${fmtRp(it.subtotal)}</td>
             </tr>`;
           }).join('');
 
-          drawerTitle.textContent = 'Review PO ' + po.po_number;
+          drawerTitle.textContent = 'Review PO ' + (po.po_number || '');
           drawerBody.innerHTML = `
             <div class="mb-3 p-3 bg-light rounded-3 border">
-              <div class="d-flex justify-content-between mb-1"><span class="text-secondary small">Pemasok</span><span class="fw-bold small">${po.supplier_name}</span></div>
-              <div class="d-flex justify-content-between mb-1"><span class="text-secondary small">Tanggal</span><span class="small">${po.order_date}</span></div>
-              <div class="d-flex justify-content-between"><span class="text-secondary small">Dibuat Oleh</span><span class="small">${po.creator_name || '-'}</span></div>
-              ${po.notes ? `<div class="mt-2 pt-2 border-top small text-secondary">Catatan: ${po.notes}</div>` : ''}
+              <div class="d-flex justify-content-between mb-1"><span class="text-secondary small">Pemasok</span><span class="fw-bold small">${escHtml(po.supplier_name)}</span></div>
+              <div class="d-flex justify-content-between mb-1"><span class="text-secondary small">Tanggal</span><span class="small">${escHtml(po.order_date)}</span></div>
+              <div class="d-flex justify-content-between"><span class="text-secondary small">Dibuat Oleh</span><span class="small">${escHtml(po.creator_name || '-')}</span></div>
+              ${po.notes ? `<div class="mt-2 pt-2 border-top small text-secondary" style="white-space: pre-line;">Catatan: ${escHtml(po.notes)}</div>` : ''}
             </div>
             <div class="table-responsive border rounded-3 mb-3">
               <table class="table table-sm table-vcenter mb-0">
@@ -1499,10 +1499,11 @@ document.addEventListener('DOMContentLoaded', function () {
           `;
           drawerFooter.innerHTML = `
             <div class="d-flex justify-content-between align-items-center w-100 gap-2">
-              <a href="/purchase-orders/show/${po.id}" class="btn btn-outline-secondary btn-sm">Detail Lengkap</a>
+              <a href="/purchase-orders/show/${Number(po.id)}" class="btn btn-outline-secondary btn-sm">Detail Lengkap</a>
               <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-danger btn-sm js-drawer-reject-po" data-po-id="${po.id}" data-po-number="${po.po_number}">Tolak / Batal</button>
-                <form action="/purchase-orders/approve/${po.id}" method="post" class="d-inline">
+                <button type="button" class="btn btn-outline-danger btn-sm js-drawer-reject-po" data-po-id="${Number(po.id)}" data-po-number="${escHtml(po.po_number)}">Tolak / Batal</button>
+                <form action="/purchase-orders/approve/${Number(po.id)}" method="post" class="d-inline">
+                  <?= csrf_field() ?>
                   <input type="hidden" name="return_to" value="/dashboard">
                   <button type="submit" class="btn btn-success btn-sm px-3 fw-bold">Setujui (ACC)</button>
                 </form>

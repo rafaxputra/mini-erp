@@ -35,27 +35,27 @@
           <select name="customer_id" class="form-select js-searchable" required autofocus>
             <option value="">-- Ketik / Pilih Pelanggan --</option>
             <?php foreach ($customers as $c): ?>
-              <option value="<?= esc($c['id']) ?>"><?= esc($c['code']) ?> - <?= esc($c['name']) ?></option>
+              <option value="<?= esc($c['id']) ?>" <?= (string) old('customer_id') === (string) $c['id'] ? 'selected' : '' ?>><?= esc($c['code']) ?> - <?= esc($c['name']) ?></option>
             <?php endforeach; ?>
           </select>
           <div class="form-text">Pelanggan yang membeli barang pada pesanan ini.</div>
         </div>
         <div class="col-md-3">
           <label class="form-label required">Tanggal Pesanan</label>
-          <input type="date" name="order_date" class="form-control" value="<?= date('Y-m-d') ?>" required>
+          <input type="date" name="order_date" class="form-control" value="<?= esc(old('order_date', date('Y-m-d'))) ?>" required>
         </div>
         <div class="col-md-3">
           <label class="form-label required">Gudang Pengirim</label>
           <select name="warehouse_id" id="warehouseSelect" class="form-select" required>
             <?php foreach ($warehouses as $w): ?>
-              <option value="<?= esc($w['id']) ?>" <?= $w['is_default'] ? 'selected' : '' ?>><?= esc($w['name']) ?> (<?= esc($w['code']) ?>)</option>
+              <option value="<?= esc($w['id']) ?>" <?= old('warehouse_id') ? ((string) old('warehouse_id') === (string) $w['id'] ? 'selected' : '') : ($w['is_default'] ? 'selected' : '') ?>><?= esc($w['name']) ?> (<?= esc($w['code']) ?>)</option>
             <?php endforeach; ?>
           </select>
           <div class="form-text">Gudang asal barang saat dikirim. Stok produk akan disesuaikan otomatis dengan gudang ini.</div>
         </div>
         <div class="col-12">
           <label class="form-label">Catatan Tambahan</label>
-          <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Pesanan pelanggan rutin, kirim secepatnya"></textarea>
+          <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Pesanan pelanggan rutin, kirim secepatnya"><?= esc(old('notes')) ?></textarea>
         </div>
       </div>
     </div>
@@ -84,12 +84,31 @@
           </tr>
         </thead>
         <tbody id="detailRows">
+          <?php
+            $oldProdIds = (array) old('product_id', []);
+            $oldQtys = (array) old('qty', []);
+            $oldPrices = (array) old('unit_price', []);
+            $soRowsLoop = [];
+            if (! empty($oldProdIds)) {
+              foreach ($oldProdIds as $idx => $pid) {
+                $rawP = str_replace('.', '', (string) ($oldPrices[$idx] ?? ''));
+                $soRowsLoop[] = [
+                  'product_id' => (int) $pid,
+                  'qty' => max(1, (int) ($oldQtys[$idx] ?? 1)),
+                  'unit_price' => $rawP !== '' ? (float) $rawP : 0,
+                ];
+              }
+            } else {
+              $soRowsLoop[] = ['product_id' => 0, 'qty' => 1, 'unit_price' => 0];
+            }
+            foreach ($soRowsLoop as $rItem):
+          ?>
           <tr>
             <td>
               <select name="product_id[]" class="form-select product-select js-searchable" required>
                 <option value="">-- Ketik / Pilih Produk --</option>
                 <?php foreach ($products as $p): ?>
-                  <option value="<?= esc($p['id']) ?>" data-price="<?= (int) $p['selling_price'] ?>"><?= esc($p['code']) ?> - <?= esc($p['name']) ?></option>
+                  <option value="<?= esc($p['id']) ?>" data-price="<?= (int) $p['selling_price'] ?>" <?= $rItem['product_id'] === (int) $p['id'] ? 'selected' : '' ?>><?= esc($p['code']) ?> - <?= esc($p['name']) ?></option>
                 <?php endforeach; ?>
               </select>
             </td>
@@ -99,11 +118,11 @@
             <td>
               <input type="text" class="form-control text-center readonly-stat-box total-stock-box" value="-" readonly tabindex="-1" title="Total stok di seluruh gudang">
             </td>
-            <td><input type="number" name="qty[]" class="form-control qty text-center" min="1" value="1" style="min-width: 80px; font-weight: 600; font-size: 0.95rem;" required></td>
+            <td><input type="number" name="qty[]" class="form-control qty text-center" min="1" value="<?= esc($rItem['qty']) ?>" style="min-width: 80px; font-weight: 600; font-size: 0.95rem;" required></td>
             <td>
               <div class="input-group">
                 <span class="input-group-text">Rp</span>
-                <input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" placeholder="0" required>
+                <input type="text" inputmode="numeric" name="unit_price[]" class="form-control price font-monospace js-rupiah" placeholder="0" value="<?= $rItem['unit_price'] > 0 ? number_format($rItem['unit_price'], 0, ',', '.') : '' ?>" required>
               </div>
             </td>
             <td class="subtotal text-end font-monospace">Rp 0</td>
@@ -113,6 +132,7 @@
               </button>
             </td>
           </tr>
+          <?php endforeach; ?>
         </tbody>
       </table>
     </div>

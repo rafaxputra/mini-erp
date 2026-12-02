@@ -77,6 +77,7 @@
         <?php endif; ?>
 
         <form action="/auth/login" method="post" id="loginForm">
+          <?= csrf_field() ?>
           <div class="mb-3">
             <label class="form-label fw-semibold">Email</label>
             <input type="email" name="email" id="loginEmail" class="form-control" placeholder="nama@nusantara.test" value="<?= esc(old('email')) ?>" required autofocus>
