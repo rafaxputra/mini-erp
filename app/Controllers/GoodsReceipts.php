@@ -166,6 +166,14 @@ class GoodsReceipts extends BaseController
             if (empty($lines) && ! ($closeRemaining && $alreadyReceivedTotal > 0)) {
                 throw new \RuntimeException('Isi minimal satu jumlah terima yang lebih dari nol.');
             }
+            $grNotes = trim((string) $this->request->getPost('notes'));
+            if ($closeRemaining) {
+                if ($closeReason === '') {
+                    $closeReason = 'Sisa barang tidak dikirim / ditutup oleh Gudang.';
+                }
+                $cancelNoteLine = '[Sisa Barang Dibatalkan • ' . date('d/m/Y H:i') . '] ' . $closeReason;
+                $grNotes = $grNotes !== '' ? $grNotes . "\n" . $cancelNoteLine : $cancelNoteLine;
+            }
             if (! empty($lines)) {
             $grNumber = $this->nextNumber('goods_receipts', 'gr_number', 'GR', 1003);
             $stock = new StockService();
@@ -174,7 +182,7 @@ class GoodsReceipts extends BaseController
                     'gr_number' => $grNumber,
                     'purchase_order_id' => $line['purchase_order_id'], 'warehouse_id' => $warehouseId, 'product_id' => $line['product_id'],
                     'qty_received' => $line['qty_received'], 'receipt_date' => $receiptDate,
-                    'notes' => $this->request->getPost('notes'), 'received_by' => $this->userId(),
+                    'notes' => $grNotes, 'received_by' => $this->userId(),
                 ], true);
                 $stock->receiveStock($line['product_id'], $line['qty_received'], 'PURCHASE_RECEIPT', (int) $grRowId, $this->userId(), 'Terima PO ' . $po['po_number'], $warehouseId);
 
@@ -200,8 +208,23 @@ class GoodsReceipts extends BaseController
             }
             }
             if ($closeRemaining) {
-                if ($closeReason === '') {
-                    $closeReason = 'Sisa barang tidak dikirim / ditutup oleh Gudang.';
+                if (empty($lines)) {
+                    $latestGr = $db->table('goods_receipts gr')
+                        ->select('gr.gr_number, gr.notes')
+                        ->join('purchase_orders po', 'po.id = gr.purchase_order_id')
+                        ->where('po.po_number', $po['po_number'])
+                        ->orderBy('gr.created_at', 'DESC')
+                        ->orderBy('gr.id', 'DESC')
+                        ->get()
+                        ->getRowArray();
+                    if ($latestGr) {
+                        $prevGrNote = trim((string) ($latestGr['notes'] ?? ''));
+                        $updatedGrNote = $prevGrNote !== '' ? $prevGrNote . "\n" . $cancelNoteLine : $cancelNoteLine;
+                        $db->table('goods_receipts')->where('gr_number', $latestGr['gr_number'])->update([
+                            'notes' => $updatedGrNote,
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]);
+                    }
                 }
                 $this->closeRemainingPo($po['po_number'], $closeReason, 'Sisa PO Ditutup Gudang');
             } else {
