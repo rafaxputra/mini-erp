@@ -2,7 +2,7 @@
 
 An internal ERP web application for **PT Nusantara Distribusi** to manage purchasing, sales, deliveries, goods receipts, multi-warehouse inventory, and activity auditing in one integrated system.
 
-* **Tech Stack:** CodeIgniter 4.7.6, PHP 8.2+ / 8.5, PostgreSQL 16, Tabler (Bootstrap 5), Composer 2, PHPUnit 10.
+* **Tech Stack:** CodeIgniter 4.7.6, PHP 8.5+, PostgreSQL 16, Tabler (Bootstrap 5), Composer 2, PHPUnit 10.
 * **Architecture:** Server-rendered MVC.
 * **Database:** 16 tables (`roles`, `users`, `categories`, `warehouses`, `suppliers`, `customers`, `units`, `products`, `purchase_orders`, `goods_receipts`, `sales_orders`, `deliveries`, `stock_movements`, `restock_alerts`, `audit_logs`, `price_override_settings`), with no separate `items` table and no `total_amount` column (totals are computed via queries).
 
@@ -60,7 +60,7 @@ An internal ERP web application for **PT Nusantara Distribusi** to manage purcha
 
 ### Prerequisites
 
-* **PHP 8.2+** (recommended 8.3 / 8.5) with extensions: `pgsql`, `intl`, `mbstring`, `xml`, `curl`, `zip`.
+* **PHP 8.5+** (required) with extensions: `pgsql`, `intl`, `mbstring`, `xml`, `curl`, `zip`.
 * **PostgreSQL 16**
 * **Composer 2**
 
