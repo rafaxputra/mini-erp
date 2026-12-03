@@ -94,13 +94,14 @@ class Inventory extends BaseController
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) $end = '';
         $effectiveStart = $start !== '' ? $start : ($hasAnyGet ? date('Y-m-d', strtotime('-1 month')) : '');
 
-        $openingBalance = null;
+        $openingRows = [];
         if ($effectiveStart !== '') {
-            $openSql = 'SELECT COALESCE(SUM(sub.qty_after), 0) AS total_opening
+            $openSql = 'SELECT sub.warehouse_id, sub.warehouse_name, COALESCE(SUM(sub.qty_after), 0) AS total_opening
                         FROM (
-                            SELECT DISTINCT ON (sm.warehouse_id, sm.product_id) sm.qty_after
+                            SELECT DISTINCT ON (sm.warehouse_id, sm.product_id) sm.warehouse_id, w.name AS warehouse_name, sm.qty_after
                             FROM stock_movements sm
                             JOIN products p ON p.id = sm.product_id
+                            JOIN warehouses w ON w.id = sm.warehouse_id
                             WHERE DATE(sm.created_at) < ?';
             $openParams = [$effectiveStart];
             if ($q !== '') {
@@ -118,9 +119,18 @@ class Inventory extends BaseController
                 $openParams[] = $warehouseId;
             }
             $openSql .= ' ORDER BY sm.warehouse_id, sm.product_id, sm.created_at DESC, sm.id DESC
-                        ) sub';
-            $openRow = $db->query($openSql, $openParams)->getRowArray();
-            $openingBalance = (int) ($openRow['total_opening'] ?? 0);
+                        ) sub
+                        GROUP BY sub.warehouse_id, sub.warehouse_name
+                        ORDER BY sub.warehouse_id ASC';
+            $openingRows = $db->query($openSql, $openParams)->getResultArray();
+            if (empty($openingRows) && $warehouseId > 0) {
+                $whRow = (new WarehouseModel())->find($warehouseId);
+                $openingRows[] = [
+                    'warehouse_id' => $warehouseId,
+                    'warehouse_name' => $whRow['name'] ?? 'Gudang #' . $warehouseId,
+                    'total_opening' => 0,
+                ];
+            }
         }
 
         $builder = $db->table('stock_movements sm')
@@ -159,7 +169,7 @@ class Inventory extends BaseController
             'start_date' => $start,
             'effective_start_date' => $effectiveStart,
             'end_date' => $end,
-            'openingBalance' => $openingBalance,
+            'openingRows' => $openingRows,
         ]);
     }
 }

@@ -88,7 +88,7 @@ if ((int) ($warehouse_id ?? 0) > 0) {
 </div>
 
 <div class="card border-0 shadow-sm">
-  <?php if (empty($items) && ($openingBalance ?? null) === null): ?>
+  <?php if (empty($items) && empty($openingRows)): ?>
     <div class="empty">
       <div class="empty-icon">
         <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="48" height="48" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 8v5l3 2"/><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h-5"/></svg>
@@ -116,18 +116,20 @@ if ((int) ($warehouse_id ?? 0) > 0) {
         <?php
         $openingRowHtml = '';
         $openingCutoff = $effective_start_date ?? $start_date;
-        if (($openingBalance ?? null) !== null && $openingCutoff !== '') {
-            $openingRowHtml = '<tr class="table-primary">'
-                . '<td class="small fw-semibold text-primary text-nowrap">' . esc(date('d/m/Y', strtotime($openingCutoff . ' -1 month'))) . '</td>'
-                . '<td><div class="fw-bold text-primary">Saldo Awal / Stok Bulan Lalu</div><div class="text-secondary small">' . esc($selectedProductLabel) . '</div></td>'
-                . '<td><span class="badge bg-primary-lt">' . esc($selectedWarehouseLabel) . '</span></td>'
-                . '<td><span class="badge bg-primary text-white fw-bold">SALDO AWAL</span><span class="text-secondary small ms-1">Sebelum ' . esc(date('d/m/Y', strtotime($openingCutoff))) . '</span></td>'
-                . '<td class="text-end text-muted">-</td>'
-                . '<td class="text-end text-muted">-</td>'
-                . '<td class="text-end tabular-nums text-nowrap"><strong class="text-primary fs-4">' . esc($openingBalance) . '</strong></td>'
-                . '<td class="text-secondary small">Akumulasi stok akhir sebelum periode filter</td>'
-                . '<td class="text-secondary small">Sistem</td>'
-                . '</tr>';
+        if (! empty($openingRows) && $openingCutoff !== '') {
+            foreach ($openingRows as $orow) {
+                $openingRowHtml .= '<tr class="table-primary">'
+                    . '<td class="small fw-semibold text-primary text-nowrap">' . esc(date('d/m/Y', strtotime($openingCutoff . ' -1 month'))) . '</td>'
+                    . '<td><div class="fw-bold text-primary">Saldo Awal / Stok Bulan Lalu</div><div class="text-secondary small">' . esc($selectedProductLabel) . '</div></td>'
+                    . '<td><span class="badge bg-primary-lt">' . esc($orow['warehouse_name'] ?? $selectedWarehouseLabel) . '</span></td>'
+                    . '<td><span class="badge bg-primary text-white fw-bold">SALDO AWAL</span><span class="text-secondary small ms-1">Sebelum ' . esc(date('d/m/Y', strtotime($openingCutoff))) . '</span></td>'
+                    . '<td class="text-end text-muted">-</td>'
+                    . '<td class="text-end text-muted">-</td>'
+                    . '<td class="text-end tabular-nums text-nowrap"><strong class="text-primary fs-4">' . esc((int) ($orow['total_opening'] ?? 0)) . '</strong></td>'
+                    . '<td class="text-secondary small">Akumulasi stok akhir gudang sebelum periode filter</td>'
+                    . '<td class="text-secondary small">Sistem</td>'
+                    . '</tr>';
+            }
         }
         ?>
         <?php if ($curSort === 'ASC' && $openingRowHtml !== ''): ?>
